@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>시험지 생성기 Mark 1 (v2) — JSON → A4 2단 실전 시험지</title>
+
+<!-- Google Fonts: Authentic Exam Serif (Noto Serif KR) + Math Serif + Monospace -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif+KR:wght@400;600;700;900&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+<!-- KaTeX (v0.16.11) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  :root {
+    --sidebar-w: 440px;
+    --ui-bg: #0f172a;
+    --ui-panel: #1e293b;
+    --ui-border: #334155;
+    --ui-text: #f1f5f9;
+    --ui-muted: #94a3b8;
+    --ui-accent: #3b82f6;
+    --preview-zoom: 0.82;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #cbd5e1;
+    color: #111;
+    font-family: "Noto Serif KR", "HCR Batang", "함초롬바탕", "KoPubBatang", "바탕", "Batang", serif;
+  }
+
+  /* ==================== APP WORKSPACE (SCREEN ONLY) ==================== */
+  .app-shell {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: 340px;
+    max-width: 55vw;
+    background: var(--ui-bg);
+    color: var(--ui-text);
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--ui-border);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+    z-index: 20;
+    transition: margin-left 0.2s ease;
+  }
+  .sidebar.collapsed {
+    margin-left: calc(-1 * var(--sidebar-w));
+  }
+
+  .sb-header {
+    padding: 13px 16px;
+    background: #020617;
+    border-bottom: 1px solid var(--ui-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .sb-title {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mk-badge {
+    font-size: 10px;
+    font-weight: 700;
+    background: #1d4ed8;
+    color: #dbeafe;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+
+  .sb-toolbar {
+    padding: 10px 14px;
+    background: var(--ui-panel);
+    border-bottom: 1px solid var(--ui-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .btn {
+    background: #334155;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.15s;
+  }
+  .btn:hover {
+    background: #475569;
+  }
+  .btn-primary {
+    background: #2563eb;
+    border-color: #3b82f6;
+  }
+  .btn-primary:hover {
+    background: #1d4ed8;
+  }
+  .btn-green {
+    background: #059669;
+    border-color: #10b981;
+  }
+  .btn-green:hover {
+    background: #047857;
+  }
+
+  .sb-options {
+    padding: 8px 14px;
+    background: #162032;
+    border-bottom: 1px solid var(--ui-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--ui-muted);
+  }
+  .sb-options select {
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
+  .zoom-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .zoom-wrap input[type="range"] {
+    width: 78px;
+    accent-color: #3b82f6;
+  }
+
+  .editor-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+  }
+  #jsonInput {
+    flex: 1;
+    width: 100%;
+    resize: none;
+    border: none;
+    outline: none;
+    background: #0b1120;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    font-family: "Sarasa Mono K", "JetBrains Mono", "Consolas", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    tab-size: 2;
+  }
+
+  .status-bar {
+    padding: 7px 14px;
+    font-size: 11.5px;
+    border-top: 1px solid var(--ui-border);
+    background: #020617;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-ok { color: #4ade80; }
+  .status-err { color: #f87171; font-weight: 600; }
+
+  .sb-footer {
+    padding: 10px 14px;
+    background: var(--ui-panel);
+    border-top: 1px solid var(--ui-border);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .print-btn-big {
+    width: 100%;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    justify-content: center;
+  }
+  .print-tip {
+    font-size: 10.5px;
+    color: var(--ui-muted);
+    line-height: 1.45;
+  }
+  .print-tip strong {
+    color: #93c5fd;
+  }
+
+  /* Right Preview Pane */
+  .preview-pane {
+    flex: 1;
+    overflow: auto;
+    padding: 20px 24px 40px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+  .floating-toggle {
+    position: fixed;
+    top: 12px;
+    right: 18px;
+    z-index: 30;
+    background: #0f172a;
+    color: #fff;
+    border: 1px solid #475569;
+    padding: 6px 11px;
+    border-radius: 6px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+  }
+  .katex-warn {
+    display: none;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-family: sans-serif;
+    font-size: 12px;
+    margin-bottom: 14px;
+    max-width: 210mm;
+  }
+
+  #paperRoot {
+    transform: scale(var(--preview-zoom));
+    transform-origin: top center;
+    transition: transform 0.12s ease;
+  }
+
+  /* ==================== A4 EXAM PAPER STYLES ==================== */
+  .sheet {
+    width: 210mm;
+    height: 297mm;
+    margin: 0 auto 18px auto;
+    background: #fff;
+    padding: 12.5mm 12.5mm 10.5mm 12.5mm;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    font-size: 9.4pt;
+    line-height: 1.62;
+    word-break: keep-all;
+    page-break-after: always;
+    break-after: page;
+  }
+  .sheet:last-of-type {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  /* KaTeX fine-tuning to blend seamlessly with Noto Serif KR */
+  .sheet .katex {
+    font-size: 1.03em;
+  }
+  .sheet .katex-display {
+    margin: 5px 0 6px 0;
+  }
+
+  /* Header */
+  .exam-header {
+    border: 1.4pt solid #111;
+    padding: 7px 12px 6px 12px;
+    margin-bottom: 5.5mm;
+    flex-shrink: 0;
+  }
+  .exam-top-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.6pt;
+    font-weight: 700;
+    border-bottom: 0.7pt solid #333;
+    padding-bottom: 3.5px;
+    margin-bottom: 5px;
+  }
+  .exam-title {
+    text-align: center;
+    font-size: 16.5pt;
+    font-weight: 900;
+    letter-spacing: 3px;
+    margin: 1px 0 3px 0;
+    line-height: 1.25;
+  }
+  .exam-sub {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.4pt;
+    color: #222;
+    padding-top: 2px;
+  }
+
+  .sub-header {
+    text-align: center;
+    font-weight: 700;
+    font-size: 10.5pt;
+    border-top: 1.2pt solid #111;
+    border-bottom: 1.2pt solid #111;
+    padding: 3px 0;
+    margin-bottom: 5.5mm;
+    letter-spacing: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Fixed 2-Column Exam Grid */
+  .exam-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 0;
+  }
+  .col-left {
+    padding-right: 6.5mm;
+    border-right: 0.65pt solid #444;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .col-right {
+    padding-left: 6.5mm;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .q-block {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding-bottom: 3mm;
+    min-height: 0;
+  }
+  .q-text {
+    text-align: justify;
+  }
+  .q-num {
+    font-weight: 700;
+    margin-right: 2px;
+  }
+  .pts {
+    font-size: 8.6pt;
+    font-weight: 600;
+    white-space: nowrap;
+    margin-left: 3px;
+  }
+
+  /* Choices */
+  .choices {
+    margin-top: 7px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 4.5px;
+    column-gap: 5px;
+    padding-left: 6px;
+    font-size: 9.2pt;
+  }
+  .choices.col-1 { grid-template-columns: 1fr; row-gap: 3.5px; }
+  .choices.col-2 { grid-template-columns: repeat(2, 1fr); }
+  .choices.col-3 { grid-template-columns: repeat(3, 1fr); }
+  .choices.col-5 { grid-template-columns: repeat(5, 1fr); padding-left: 3px; }
+  .choice-item {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+  }
+
+  /* Boxes */
+  .bogi-box {
+    border: 0.75pt solid #222;
+    padding: 8px 10px 6px 10px;
+    margin: 9px 0 6px 0;
+    position: relative;
+    font-size: 9pt;
+    line-height: 1.55;
+  }
+  .bogi-title {
+    position: absolute;
+    top: -8.5px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    padding: 0 8px;
+    font-size: 8.4pt;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .bogi-items {
+    display: grid;
+    row-gap: 3px;
+    column-gap: 8px;
+  }
+  .bogi-items.bcol-1 { grid-template-columns: 1fr; }
+  .bogi-items.bcol-2 { grid-template-columns: 1fr 1fr; }
+  .bogi-items.bcol-3 { grid-template-columns: repeat(3, 1fr); }
+
+  .cond-box {
+    border: 0.7pt solid #333;
+    padding: 6px 9px;
+    margin: 7px 0;
+    background: #fafafa;
+    font-size: 9pt;
+    line-height: 1.55;
+  }
+  .notice-bar {
+    border: 0.85pt solid #111;
+    padding: 5px 8px;
+    font-size: 8.4pt;
+    font-weight: 700;
+    margin-bottom: 5mm;
+    background: #f8fafc;
+    line-height: 1.45;
+  }
+  .fig-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 6px 0 5px 0;
+  }
+
+  /* Pinned Footer */
+  .footer-bar {
+    margin-top: auto;
+    flex-shrink: 0;
+    border-top: 0.85pt solid #111;
+    padding-top: 4.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8.4pt;
+    font-weight: 700;
+  }
+  .page-badge {
+    border: 0.8pt solid #111;
+    padding: 1px 10px;
+    font-family: "STIX Two Text", "Noto Serif KR", serif;
+  }
+
+  /* Solution Sheet */
+  .ans-header {
+    border-bottom: 1.8pt solid #111;
+    padding-bottom: 5px;
+    margin-bottom: 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-shrink: 0;
+  }
+  .ans-header h2 {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: 900;
+  }
+  .ans-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+    font-size: 8.3pt;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .ans-table th, .ans-table td {
+    border: 0.65pt solid #444;
+    padding: 3.5px 2px;
+  }
+  .ans-table th {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+  .sol-two-col {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 0;
+    font-size: 8.45pt;
+    line-height: 1.5;
+  }
+  .sol-col-left {
+    padding-right: 5.5mm;
+    border-right: 0.6pt dashed #888;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .sol-col-right {
+    padding-left: 5.5mm;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .sol-item {
+    border-bottom: 0.4pt solid #e2e8f0;
+    padding-bottom: 5.5px;
+  }
+  .sol-item:last-child {
+    border-bottom: none;
+  }
+  .sol-title {
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+  .tag-src {
+    font-size: 7.5pt;
+    color: #475569;
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .rubric-box {
+    background: #f8fafc;
+    border-left: 2.2pt solid #1e293b;
+    padding: 4px 7px;
+    margin-top: 4px;
+    font-size: 8pt;
+    line-height: 1.45;
+  }
+
+  /* Print Mode Visibility Filters */
+  body.mode-exam-only .sheet-solution { display: none !important; }
+  body.mode-sol-only .sheet-exam { display: none !important; }
+
+  /* ==================== PRINT OVERRIDES ==================== */
+  @media print {
+    html, body {
+      width: 210mm;
+      height: auto;
+      background: #fff;
+      overflow: visible !important;
+    }
+    .app-shell {
+      display: block !important;
+      height: auto !important;
+      width: 210mm !important;
+      overflow: visible !important;
+    }
+    .sidebar, .floating-toggle, .katex-warn {
+      display: none !important;
+    }
+    .preview-pane {
+      display: block !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: visible !important;
+    }
+    #paperRoot {
+      transform: none !important;
+      width: 210mm !important;
+    }
+    .sheet {
+      margin: 0 !important;
+      box-shadow: none !important;
+      width: 210mm !important;
+      height: 296.6mm !important;
+      overflow: hidden !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- LEFT SIDEBAR: JSON EDITOR & CONTROLS -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-header">
+      <div class="sb-title">
+        <span>시험지 생성기</span>
+        <span class="mk-badge">MARK 1 v2</span>
+      </div>
+      <span style="font-size:11px; color:#94a3b8;">KaTeX · A4 2단</span>
+    </div>
+
+    <div class="sb-toolbar">
+      <button class="btn btn-primary" onclick="renderFromEditor()" title="Ctrl+Enter">⚡ 렌더링</button>
+      <button class="btn" onclick="loadSample()">📋 기본 예시</button>
+      <button class="btn" onclick="document.getElementById('fileUpload').click()">📂 JSON 열기</button>
+      <button class="btn" onclick="downloadJSON()">💾 저장</button>
+      <button class="btn btn-green" onclick="copyPromptTemplate()">📎 AI 요청양식 복사</button>
+      <input type="file" id="fileUpload" accept=".json,application/json" style="display:none" onchange="handleFileUpload(event)">
+    </div>
+
+    <div class="sb-options">
+      <div>
+        인쇄 범위:
+        <select id="printMode" onchange="updatePrintMode()">
+          <option value="all">시험지 + 해설지</option>
+          <option value="exam-only">시험지만</option>
+          <option value="sol-only">해설지만</option>
+        </select>
+      </div>
+      <div class="zoom-wrap">
+        <span>확대</span>
+        <input type="range" id="zoomSlider" min="55" max="110" value="82" oninput="updateZoom(this.value)">
+        <span id="zoomLabel">82%</span>
+      </div>
+    </div>
+
+    <div class="editor-wrap">
+      <textarea id="jsonInput" spellcheck="false" placeholder="여기에 시험지 JSON 데이터를 붙여넣으세요..."></textarea>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusMsg" class="status-ok">준비 완료</span>
+      <span id="statsMsg" style="color:#94a3b8;"></span>
+    </div>
+
+    <div class="sb-footer">
+      <button class="btn btn-primary print-btn-big" onclick="window.print()">🖨️ A4 시험지 인쇄 / PDF 저장 (Ctrl+P)</button>
+      <div class="print-tip">
+        크롬 인쇄 설정: <strong>용지 A4</strong> · <strong>여백 기본값/없음</strong> · <strong>배율 100%</strong> · <strong>머리글/바닥글 해제</strong> · <strong>배경 그래픽 체크</strong>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT PREVIEW CANVAS -->
+  <main class="preview-pane" id="previewPane">
+    <button class="floating-toggle" id="toggleBtn" onclick="toggleSidebar()">◀ 에디터 숨기기</button>
+    <div class="katex-warn" id="katexWarn">
+      ⚠️ KaTeX CDN을 불러오지 못했습니다. 오프라인 상태라면 인터넷 연결 후 새로고침해야 수식이 렌더링됩니다.
+    </div>
+    <div id="paperRoot"></div>
+  </main>
+</div>
+
+<script>
+// ==================== 1. DEFAULT SAMPLE DATA ====================
+const SAMPLE_DATA = {
+  "meta": {
+    "examTitle": "2026학년도 제2학기 기말시험 대비 실전 파이널 모의평가",
+    "dateInfo": "2026년 12월 9일 1교시 대비",
+    "subjectTitle": "1학년   공통수학2",
+    "subHeader": "[ 공 통 수 학 2 ]",
+    "timeLimit": "50분",
+    "schoolName": "경북대학교사범대학부설고등학교",
+    "footerLeft": "( 공통수학2 )   ( 1 )학년   ( 2 )학기   기말대비",
+    "frqNotice": "아래부터는 서답형 문항입니다. 지시 내용을 잘 읽고 풀이과정과 답을 정확히 작성하기 바랍니다.",
+    "mcPerColumn": 3,
+    "frqPerColumn": 2,
+    "solMcPerColumn": 6,
+    "solFrqPerColumn": 2
+  },
+  "questions": [
+    {
+      "type": "mc",
+      "points": 2.8,
+      "stem": "명제 ‘어떤 실수 $x$에 대하여 $x^2 - 2(k-1)x + k + 5 \\le 0$이다.’의 부정이 참이 되도록 하는 모든 정수 $k$의 개수는?",
+      "choices": [
+        "$2$",
+        "$3$",
+        "$4$",
+        "$5$",
+        "$6$"
+      ],
+      "choiceCols": 5,
+      "answer": "③",
+      "source": "교과서 2단원 p.94 대단원 07 변형",
+      "solution": "부정은 ‘모든 실수 $x$에 대하여 $x^2 - 2(k-1)x + k + 5 > 0$이다.’이다.\n판별식 $D/4 = (k-1)^2 - (k+5) = (k-4)(k+1) < 0 \\implies -1 < k < 4$.\n정수 $k$는 $0, 1, 2, 3$으로 총 **$4$개**이다."
+    },
+    {
+      "type": "mc",
+      "points": 2.9,
+      "stem": "집합 $X = \\{-1, a\\}$ ($a \\ne -1$)을 정의역으로 하는 두 함수 $f(x) = x^3 - x + 1$, $g(x) = 2x + b$에 대하여 $f = g$일 때, 두 상수 $a, b$의 곱 $ab$의 값은?",
+      "choices": [
+        "$4$",
+        "$6$",
+        "$8$",
+        "$10$",
+        "$12$"
+      ],
+      "choiceCols": 5,
+      "answer": "②",
+      "source": "수업 힌트: 정의역 기본 전제 · 두 함수 일치",
+      "solution": "$f(-1) = g(-1)$에서 $1 = -2 + b \\implies b = 3$.\n$f(a) = g(a)$에서 $a^3 - 3a - 2 = (a+1)^2(a-2) = 0$.\n$a \\ne -1$이므로 $a = 2$. 따라서 $ab = 6$."
+    },
+    {
+      "type": "mc",
+      "points": 3.0,
+      "stem": "유리함수 $y = \\dfrac{4x+5}{2x-1}$의 그래프는 유리함수 $y = \\dfrac{k}{x}$의 그래프를 $x$축의 방향으로 $p$만큼, $y$축의 방향으로 $q$만큼 평행이동한 것이다. $2k + 2p + q$의 값은? (단, $k, p, q$는 상수이다.)",
+      "choices": [
+        "$10$",
+        "$11$",
+        "$13$",
+        "$15$",
+        "$17$"
+      ],
+      "choiceCols": 5,
+      "answer": "①",
+      "source": "수업 힌트: 유리함수 표준형 변형 p.121",
+      "solution": "$y = \\dfrac{4x+5}{2x-1} = \\dfrac{7}{2x-1} + 2 = \\dfrac{\\frac{7}{2}}{x - \\frac{1}{2}} + 2$.\n분모의 $x$ 계수 $2$를 나누어 비교해야 하므로 $k = \\frac{7}{2}, p = \\frac{1}{2}, q = 2$.\n따라서 $2k + 2p + q = 7 + 1 + 2 = 10$."
+    },
+    {
+      "type": "mc",
+      "points": 3.1,
+      "stem": "정의역이 $\\{x \\mid -1 \\le x \\le 3\\}$인 함수 $f(x) = -x^2 + 4x + a$와 무리함수 $g(x) = \\sqrt{10 - x}$에 대하여 합성함수 $(g \\circ f)(x)$가 정의되도록 하는 실수 $a$의 최댓값은?",
+      "choices": [
+        "$3$",
+        "$4$",
+        "$5$",
+        "$6$",
+        "$7$"
+      ],
+      "choiceCols": 5,
+      "answer": "④",
+      "source": "수업 힌트: 합성함수 정의 조건 p.106",
+      "solution": "$(f\\text{의 치역}) \\subset (g\\text{의 정의역}) = \\{x \\mid x \\le 10\\}$.\n$f(x) = -(x-2)^2 + a + 4$의 최댓값이 $f(2) = a + 4$이므로 $a + 4 \\le 10 \\implies a \\le 6$. 최댓값은 $6$."
+    },
+    {
+      "type": "mc",
+      "points": 3.2,
+      "stem": "전체집합 $U$의 공집합이 아닌 세 부분집합 $P, Q, R$를 각각 진리집합으로 갖는 세 조건 $p, q, r$에 대하여 두 명제 $p \\to \\sim q$와 $\\sim r \\to q$가 모두 참일 때, 항상 옳은 것만을 <보기>에서 있는 대로 고른 것은?",
+      "bogi": [
+        "ㄱ. $P \\subset R$",
+        "ㄴ. $R \\subset Q^c$",
+        "ㄷ. $Q \\cup R = U$"
+      ],
+      "bogiCols": 3,
+      "choices": [
+        "ㄱ",
+        "ㄴ",
+        "ㄱ, ㄴ",
+        "ㄱ, ㄷ",
+        "ㄱ, ㄴ, ㄷ"
+      ],
+      "choiceCols": 3,
+      "answer": "④",
+      "source": "2025 기말 8번 · 진리집합 연쇄 추론",
+      "solution": "$P \\subset Q^c$이고 $R^c \\subset Q \\iff Q^c \\subset R$이므로 $P \\subset Q^c \\subset R$.\n따라서 $P \\subset R$ (ㄱ 참), $Q \\cup R = U$ (ㄷ 참). ㄴ은 방향이 반대이므로 거짓."
+    },
+    {
+      "type": "mc",
+      "points": 3.3,
+      "stem": "함수 $f(x) = \\dfrac{1}{(2x-1)(2x+1)}$에 대하여\n$$f(1) + f(2) + f(3) + \\cdots + f(15)$$\n의 값은?",
+      "choices": [
+        "$\\dfrac{14}{31}$",
+        "$\\dfrac{15}{31}$",
+        "$\\dfrac{16}{31}$",
+        "$\\dfrac{29}{31}$",
+        "$\\dfrac{30}{31}$"
+      ],
+      "choiceCols": 3,
+      "answer": "②",
+      "source": "수업 힌트: 부분분수 변환",
+      "solution": "$f(x) = \\dfrac{1}{2}\\left(\\dfrac{1}{2x-1} - \\dfrac{1}{2x+1}\\right)$.\n준식 $= \\dfrac{1}{2}\\left(1 - \\dfrac{1}{31}\\right) = \\dfrac{15}{31}$."
+    },
+    {
+      "type": "mc",
+      "points": 3.4,
+      "stem": "실수 $a, b$에 대하여 <보기>에서 절대부등식인 것의 개수는?",
+      "bogi": [
+        "ㄱ. $a^2 - ab + b^2 \\ge 0$",
+        "ㄴ. $a^2 + 2a + 1 > 0$",
+        "ㄷ. $|a| + |b| \\ge |a - b|$",
+        "ㄹ. $13(a^2 + b^2) \\ge (2a - 3b)^2$",
+        "ㅁ. $\\dfrac{a+b}{2} \\ge \\sqrt{ab}$",
+        "ㅂ. $a^2 + b^2 + 1 > ab$"
+      ],
+      "bogiCols": 2,
+      "choices": [
+        "$1$",
+        "$2$",
+        "$3$",
+        "$4$",
+        "$5$"
+      ],
+      "choiceCols": 5,
+      "answer": "④",
+      "source": "2025 기말 7번 · 교과서 절대부등식 통합",
+      "solution": "ㄱ, ㄷ(삼각부등식), ㄹ(코시-슈바르츠), ㅂ 참.\nㄴ은 $a=-1$ 반례, ㅁ은 양수 조건 누락으로 거짓. 총 $4$개."
+    },
+    {
+      "type": "mc",
+      "points": 3.5,
+      "flex": 1.25,
+      "stem": "무리함수 $y = \\sqrt{ax+b} + c$의 그래프가 그림과 같을 때, 세 상수 $a, b, c$와 유리함수 $f(x) = \\dfrac{b}{x-a} - c$의 그래프에 대한 설명으로 옳은 것은? (단, $a \\ne 0, b \\ne 0$이다.)",
+      "svg": "<svg width='175' height='104' viewBox='0 0 180 110' xmlns='http://www.w3.org/2000/svg'><line x1='12' y1='68' x2='168' y2='68' stroke='#111' stroke-width='1'/><polygon points='168,68 162,65 162,71' fill='#111'/><line x1='92' y1='102' x2='92' y2='10' stroke='#111' stroke-width='1'/><polygon points='92,10 89,16 95,16' fill='#111'/><text x='163' y='81' font-family='STIX Two Text, Times New Roman, serif' font-style='italic' font-size='11'>x</text><text x='98' y='18' font-family='STIX Two Text, Times New Roman, serif' font-style='italic' font-size='11'>y</text><text x='81' y='79' font-family='STIX Two Text, Times New Roman, serif' font-size='10.5'>O</text><path d='M 136 86 Q 124 54 18 22' fill='none' stroke='#111' stroke-width='1.6'/><circle cx='136' cy='86' r='2.2' fill='#111'/><text x='18' y='15' font-family='STIX Two Text, Times New Roman, serif' font-style='italic' font-size='10'>y = √(ax+b) + c</text></svg>",
+      "choices": [
+        "$ab > 0$이다.",
+        "$abc < 0$이다.",
+        "$y = f(x)$의 그래프는 제$4$사분면을 지난다.",
+        "$y = f(x)$의 그래프는 점 $(a, c)$에 대하여 대칭이다.",
+        "$y = f(x)$의 그래프는 직선 $y = -x + a - c$에 대하여 대칭이다."
+      ],
+      "choiceCols": 1,
+      "answer": "⑤",
+      "source": "2025 기말 10번 · 교과서 p.132 대단원 17",
+      "solution": "왼쪽 위로 뻗고 시작점이 제4사분면이므로 $a < 0, b > 0, c < 0$.\n$f(x)$의 점근선 교점은 $(a, -c)$이므로 기울기 $-1$인 대칭직선은 $y = -(x-a) - c = -x + a - c$."
+    },
+    {
+      "type": "mc",
+      "points": 3.6,
+      "flex": 0.85,
+      "stem": "정의역이 $\\{x \\mid -1 \\le x \\le 7\\}$인 무리함수 $f(x) = -\\sqrt{a - 2x} + b$의 최댓값이 $5$, 최솟값이 $3$일 때, 두 상수 $a, b$의 합 $a + b$의 값은?",
+      "choices": [
+        "$29$",
+        "$31$",
+        "$33$",
+        "$35$",
+        "$37$"
+      ],
+      "choiceCols": 5,
+      "answer": "②",
+      "source": "2025 기말 4번 · 교과서 p.128 중단원 09",
+      "solution": "증가함수이므로 $f(-1) = -\\sqrt{a+2} + b = 3$, $f(7) = -\\sqrt{a-14} + b = 5$.\n빼면 $\\sqrt{a+2} - \\sqrt{a-14} = 2 \\implies a = 23, b = 8$. 합은 $31$."
+    },
+    {
+      "type": "mc",
+      "points": 3.6,
+      "stem": "실수 전체의 집합에서 정의된 함수\n$$f(x) = \\begin{cases} (a-2)\\sqrt{x+9} - 3a + 8 & (x \\ge 0) \\\\ (a+3)x + 2 & (x < 0) \\end{cases}$$\n가 일대일대응이 되지 않도록 하는 모든 정수 $a$의 개수는?",
+      "choices": [
+        "$2$",
+        "$3$",
+        "$4$",
+        "$5$",
+        "$6$"
+      ],
+      "choiceCols": 5,
+      "answer": "⑤",
+      "source": "2025 기말 9번 · 교과서 p.114 중단원 05",
+      "solution": "$x=0$에서 두 식 모두 함숫값이 $2$로 연속. 일대일대응 조건은 $(a-2)(a+3) > 0$이므로 성립하지 않는 범위는 $-3 \\le a \\le 2$. 정수 $6$개."
+    },
+    {
+      "type": "mc",
+      "points": 3.7,
+      "stem": "집합 $X = \\{1, 2, 3, 4, 5\\}$에 대하여 일대일대응 $f : X \\to X$가 다음 조건을 만족시킨다.",
+      "cond": [
+        "(가) $f(1) = 4$, $f(2) = 5$",
+        "(나) $f^2(1) = 2$, $f^3(3) = 3$"
+      ],
+      "afterBoxText": "$f^1(x) = f(x)$, $f^{n+1}(x) = (f \\circ f^n)(x)$ ($n$은 자연수)로 정의할 때, $f^{2026}(1) + f^{2027}(4)$의 값은?",
+      "choices": [
+        "$3$",
+        "$4$",
+        "$5$",
+        "$6$",
+        "$7$"
+      ],
+      "choiceCols": 5,
+      "answer": "①",
+      "source": "수업 힌트: fⁿ 거듭 합성 · 교과서 p.115 수행평가",
+      "solution": "$f(1)=4, f(4)=2, f(2)=5$이고 $f^3(3)=3$에서 $f(3)=3, f(5)=1$ (주기 $4$).\n$f^{2026}(1) + f^{2027}(4) = f^2(1) + f^3(4) = 2 + 1 = 3$."
+    },
+    {
+      "type": "mc",
+      "points": 3.8,
+      "stem": "실수 $x$에 대한 두 조건 $p : |x - k| \\le 2$, $q : x^2 - 6x + 5 \\le 0$에 대하여 두 명제 $p \\to q$와 $p \\to \\sim q$가 모두 거짓이 되도록 하는 모든 정수 $k$의 개수는?",
+      "choices": [
+        "$6$",
+        "$7$",
+        "$8$",
+        "$9$",
+        "$10$"
+      ],
+      "choiceCols": 5,
+      "answer": "③",
+      "source": "2025 기말 11번 심화 변형",
+      "solution": "$P=[k-2, k+2], Q=[1, 5]$. $P \\not\\subset Q$이고 $P \\cap Q \\ne \\emptyset$.\n$-1 \\le k < 3$ ($-1,0,1,2$) 또는 $3 < k \\le 7$ ($4,5,6,7$). 총 $8$개 ($k=3$ 제외 주의)."
+    },
+    {
+      "type": "mc",
+      "points": 3.9,
+      "flex": 0.88,
+      "stem": "두 무리함수 $f(x) = \\sqrt{4x} - 4$, $g(x) = 2\\sqrt{x-3} - 4$의 그래프와 $x$축 및 직선 $y = -4$로 둘러싸인 도형의 넓이는?",
+      "choices": [
+        "$6$",
+        "$8$",
+        "$10$",
+        "$12$",
+        "$16$"
+      ],
+      "choiceCols": 5,
+      "answer": "④",
+      "source": "2025 기말 12번 변형",
+      "solution": "$g(x)$는 $f(x) = 2\\sqrt{x} - 4$를 $x$축 방향으로 $3$만큼 평행이동한 곡선.\n등적변형하면 가로 $3$, 세로 $4$인 직사각형 넓이 $= 12$."
+    },
+    {
+      "type": "mc",
+      "points": 4.0,
+      "flex": 0.88,
+      "stem": "유리함수 $y = \\dfrac{3x+3}{x-2}$ ($x > 2$)의 그래프 위의 점 $\\mathrm{P}$에서 $x$축, $y$축에 내린 수선의 발을 각각 $\\mathrm{A}$, $\\mathrm{B}$라 할 때, $\\overline{\\mathrm{PA}} + \\overline{\\mathrm{PB}}$의 최솟값은?",
+      "choices": [
+        "$9$",
+        "$11$",
+        "$13$",
+        "$15$",
+        "$17$"
+      ],
+      "choiceCols": 5,
+      "answer": "②",
+      "source": "2025 서답 5번 · 교과서 p.128 도전 11",
+      "solution": "$y = \\dfrac{9}{x-2} + 3$. $\\overline{\\mathrm{PA}} + \\overline{\\mathrm{PB}} = (x-2) + \\dfrac{9}{x-2} + 5 \\ge 2\\sqrt{9} + 5 = 11$."
+    },
+    {
+      "type": "mc",
+      "points": 4.1,
+      "flex": 1.24,
+      "stem": "그림과 같이 크기가 다른 두 직사각형 $\\mathrm{ABIC}$, $\\mathrm{IDEF}$를 꼭짓점 $\\mathrm{I}$에서 수직으로 만나도록 서로 붙이고, 각 직사각형에서 꼭짓점 $\\mathrm{I}$를 포함하지 않는 두 변의 연장선을 그어 큰 직사각형 $\\mathrm{AGEH}$를 만들었다. 직사각형 $\\mathrm{ABIC}$의 넓이가 $8$, 직사각형 $\\mathrm{IDEF}$의 넓이가 $18$일 때, 큰 직사각형 $\\mathrm{AGEH}$의 넓이의 최솟값은?",
+      "svg": "<svg width='166' height='104' viewBox='0 0 180 112' xmlns='http://www.w3.org/2000/svg'><rect x='22' y='16' width='136' height='80' fill='#fff' stroke='#111' stroke-width='1.2'/><rect x='22' y='16' width='76' height='44' fill='#d9dee6' stroke='#111' stroke-width='1.1'/><rect x='98' y='60' width='60' height='36' fill='#d9dee6' stroke='#111' stroke-width='1.1'/><polyline points='98,53 91,53 91,60' fill='none' stroke='#111' stroke-width='0.9'/><polyline points='98,67 105,67 105,60' fill='none' stroke='#111' stroke-width='0.9'/><text x='11' y='16' font-family='STIX Two Text, serif' font-size='10'>A</text><text x='95' y='12' font-family='STIX Two Text, serif' font-size='10'>C</text><text x='161' y='16' font-family='STIX Two Text, serif' font-size='10'>H</text><text x='11' y='63' font-family='STIX Two Text, serif' font-size='10'>B</text><text x='102' y='56' font-family='STIX Two Text, serif' font-size='10'>I</text><text x='161' y='63' font-family='STIX Two Text, serif' font-size='10'>F</text><text x='11' y='102' font-family='STIX Two Text, serif' font-size='10'>G</text><text x='95' y='107' font-family='STIX Two Text, serif' font-size='10'>D</text><text x='161' y='102' font-family='STIX Two Text, serif' font-size='10'>E</text><text x='55' y='42' font-family='STIX Two Text, serif' font-size='11' font-weight='bold'>8</text><text x='122' y='82' font-family='STIX Two Text, serif' font-size='11' font-weight='bold'>18</text></svg>",
+      "choices": [
+        "$46$",
+        "$48$",
+        "$50$",
+        "$52$",
+        "$54$"
+      ],
+      "choiceCols": 5,
+      "answer": "③",
+      "source": "2025 기말 14번 · 교과서 p.96 대단원 17",
+      "solution": "$xy=8, ab=18$이라 하면 $(x+a)(y+b) = 26 + xb + ay \\ge 26 + 2\\sqrt{144} = 50$."
+    },
+    {
+      "type": "mc",
+      "points": 4.2,
+      "flex": 0.88,
+      "stem": "두 집합\n$A = \\{(x, y) \\mid y = \\sqrt{4x - 12} + 2\\}$,\n$B = \\{(x, y) \\mid y = mx\\}$\n에 대하여 $n(A \\cap B) = 2$가 되도록 하는 실수 $m$의 값의 범위가 $a \\le m < b$일 때, $3a + 2b$의 값은?",
+      "choices": [
+        "$4$",
+        "$5$",
+        "$6$",
+        "$7$",
+        "$8$"
+      ],
+      "choiceCols": 5,
+      "answer": "①",
+      "source": "2025 기말 15번 · 교과서 p.128 도전 12",
+      "solution": "시작점 $(3, 2)$ 통과 시 $m = \\frac{2}{3}$, 접선 시 $D/4 = 4(m+1)^2 - 16m^2 = 0 \\implies m = 1$.\n따라서 $\\frac{2}{3} \\le m < 1 \\implies 3a + 2b = 4$."
+    },
+    {
+      "type": "mc",
+      "points": 4.4,
+      "flex": 0.88,
+      "stem": "양수 $k$에 대하여 유리함수 $y = \\dfrac{k}{x-1} + 2$의 그래프의 두 점근선의 교점을 $\\mathrm{R}$이라 하자. 이 유리함수의 그래프와 직선 $y = -x + 9$가 제$1$사분면에서 만나는 서로 다른 두 점을 $\\mathrm{P}, \\mathrm{Q}$라 할 때, 삼각형 $\\mathrm{PQR}$의 넓이가 $12$이다. $k$의 값은?",
+      "choices": [
+        "$1$",
+        "$2$",
+        "$3$",
+        "$4$",
+        "$5$"
+      ],
+      "choiceCols": 5,
+      "answer": "⑤",
+      "source": "유리함수 대칭성 + 넓이 준킬러",
+      "solution": "$\\mathrm{R}(1, 2)$를 원점으로 평행이동하면 $Y = \\frac{k}{X}$, $X+Y=6$.\n높이 $3\\sqrt{2}$, 밑변 $2\\sqrt{2}\\sqrt{9-k}$이므로 넓이 $6\\sqrt{9-k} = 12 \\implies k = 5$."
+    },
+    {
+      "type": "mc",
+      "points": 4.5,
+      "flex": 1.24,
+      "stem": "집합 $X = \\{1, 2, 3, 4, 5\\}$에 대하여 함수 $f : X \\to X$가 다음 조건을 모두 만족시킨다.",
+      "cond": [
+        "(가) 모든 $x \\in X$에 대하여 $(f \\circ f)(x) = x$이다.",
+        "(나) $f(1) + f(2) = 5$",
+        "(다) $f(x) \\ne x$인 $X$의 원소 $x$의 개수는 $4$이다."
+      ],
+      "afterBoxText": "<보기>에서 옳은 것만을 있는 대로 고른 것은?",
+      "bogi": [
+        "ㄱ. $f(3) \\ne 3$이다.",
+        "ㄴ. 조건을 만족시키는 함수 $f$의 개수는 $4$이다.",
+        "ㄷ. $f(4) + f(5)$의 최댓값과 최솟값의 합은 $14$이다."
+      ],
+      "bogiCols": 1,
+      "choices": [
+        "ㄱ",
+        "ㄴ",
+        "ㄱ, ㄷ",
+        "ㄴ, ㄷ",
+        "ㄱ, ㄴ, ㄷ"
+      ],
+      "choiceCols": 3,
+      "answer": "③",
+      "source": "교과서 p.114 도전 12 심화 · 추상함수 킬러",
+      "solution": "고정점 $1$개 + $2$-순환 $2$개 구조. 가능한 함수는 (i) $f(1)=1, 2\\leftrightarrow 4, 3\\leftrightarrow 5$ ($f(4)+f(5)=5$)와 (ii) $f(2)=2, 1\\leftrightarrow 3, 4\\leftrightarrow 5$ ($f(4)+f(5)=9$) 두 가지뿐.\n따라서 ㄱ 참, ㄴ 거짓($2$개), ㄷ 참($9+5=14$)."
+    },
+    {
+      "type": "frq",
+      "points": 8,
+      "partialCredit": true,
+      "stem": "실수 $x$에 대한 두 조건\n$$p : (x+2)(x-1)(x-5) = 0, \\quad q : x^2 - (k+1)x + k = 0$$\n에 대하여 $p$가 $q$이기 위한 필요조건이 되도록 하는 모든 실수 $k$의 값의 합을 구하는 풀이과정과 답을 쓰시오.",
+      "answer": "$4$",
+      "source": "필요조건 + 중근 케이스 함정",
+      "solution": "$P = \\{-2, 1, 5\\}$. 조건 $q$를 인수분해하면 $(x-1)(x-k) = 0$이므로 $Q = \\{1, k\\}$.\n$Q \\subset P$이려면 $k \\in \\{-2, 1, 5\\}$. 따라서 모든 실수 $k$의 합은 $-2 + 1 + 5 = 4$.",
+      "rubric": "$k=1$일 때 중근을 가져 $Q = \\{1\\} \\subset P$가 성립함을 반드시 포함해야 함 (누락 시 -3점)."
+    },
+    {
+      "type": "frq",
+      "points": 8,
+      "partialCredit": true,
+      "stem": "양수 $x, y$에 대하여\n$$(x + 2y)\\left(\\dfrac{8}{x} + \\dfrac{9}{y}\\right)$$\n의 최솟값을 $m$, 최솟값을 가질 때의 $\\dfrac{y}{x}$의 값을 $n$이라 하자. $m + 4n$의 값을 구하는 풀이과정과 답을 쓰시오.",
+      "answer": "$53$",
+      "source": "산술·기하평균 + 등호 성립 조건",
+      "solution": "전개하면 $26 + \\dfrac{9x}{y} + \\dfrac{16y}{x} \\ge 26 + 2\\sqrt{144} = 50$ ($m = 50$).\n등호는 $\\dfrac{9x}{y} = \\dfrac{16y}{x}$ ($x>0, y>0$), 즉 $n = \\dfrac{y}{x} = \\dfrac{3}{4}$일 때 성립. 따라서 $m + 4n = 53$.",
+      "rubric": "양수 조건($\\frac{9x}{y}>0, \\frac{16y}{x}>0$)과 등호 성립 조건 식을 명시하지 않으면 과정 감점."
+    },
+    {
+      "type": "frq",
+      "points": 9,
+      "partialCredit": true,
+      "flex": 0.82,
+      "stem": "방정식 $\\sqrt{|2x - 4|} = x - k$가 서로 다른 세 실근을 갖도록 하는 실수 $k$의 값의 범위가 $\\alpha < k < \\beta$일 때, $4\\alpha + \\beta$의 값을 구하는 풀이과정과 답을 쓰시오.",
+      "answer": "$8$",
+      "source": "절댓값 무리방정식 + -k 부등호 함정",
+      "solution": "꼭짓점 $(2, 0)$ 통과 시 $k = 2$. 오른쪽 가지($x \\ge 2$) 접선 시 $x^2 - (2k+2)x + k^2 + 4 = 0$의 $D/4 = 2k - 3 = 0 \\implies k = \\frac{3}{2}$.\n$y$절편이 $-k$이므로 $\\frac{3}{2} < k < 2 \\implies 4\\alpha + \\beta = 8$.",
+      "rubric": "이항 부호 및 $-k$의 대소 방향(접선 $k <$ 꼭짓점 $k$) 검산 필수."
+    },
+    {
+      "type": "frq",
+      "points": 10,
+      "partialCredit": true,
+      "flex": 1.18,
+      "stem": "실수 전체의 집합에서 정의된 두 함수 $y = f(x)$, $y = g(x)$의 그래프가 각각 그림과 같다.",
+      "svg": "<div style='display:flex;gap:6px;justify-content:center;'><svg width='140' height='120' viewBox='0 0 150 130' xmlns='http://www.w3.org/2000/svg'><line x1='48' y1='68' x2='48' y2='112' stroke='#888' stroke-width='0.6' stroke-dasharray='2,2'/><line x1='48' y1='112' x2='70' y2='112' stroke='#888' stroke-width='0.6' stroke-dasharray='2,2'/><line x1='114' y1='24' x2='114' y2='68' stroke='#888' stroke-width='0.6' stroke-dasharray='2,2'/><line x1='70' y1='24' x2='114' y2='24' stroke='#888' stroke-width='0.6' stroke-dasharray='2,2'/><line x1='14' y1='68' x2='140' y2='68' stroke='#111' stroke-width='0.9'/><polygon points='140,68 134,65.5 134,70.5' fill='#111'/><line x1='70' y1='124' x2='70' y2='8' stroke='#111' stroke-width='0.9'/><polygon points='70,8 67.5,14 72.5,14' fill='#111'/><line x1='42.5' y1='123' x2='70' y2='68' stroke='#111' stroke-width='1.6'/><line x1='70' y1='68' x2='128' y2='10' stroke='#111' stroke-width='1.6'/><circle cx='48' cy='112' r='2' fill='#111'/><circle cx='114' cy='24' r='2' fill='#111'/><text x='135' y='79' font-family='STIX Two Text, serif' font-style='italic' font-size='10'>x</text><text x='74' y='15' font-family='STIX Two Text, serif' font-style='italic' font-size='10'>y</text><text x='73' y='79' font-family='STIX Two Text, serif' font-size='9.5'>O</text><text x='38' y='63' font-family='STIX Two Text, serif' font-size='9'>-1</text><text x='73' y='115' font-family='STIX Two Text, serif' font-size='9'>-2</text><text x='111' y='79' font-family='STIX Two Text, serif' font-size='9'>2</text><text x='60' y='27' font-family='STIX Two Text, serif' font-size='9'>2</text><text x='86' y='18' font-family='STIX Two Text, serif' font-style='italic' font-size='10'>y = f(x)</text></svg><svg width='140' height='120' viewBox='0 0 150 130' xmlns='http://www.w3.org/2000/svg'><line x1='12' y1='74' x2='142' y2='74' stroke='#111' stroke-width='0.9'/><polygon points='142,74 136,71.5 136,76.5' fill='#111'/><line x1='60' y1='124' x2='60' y2='8' stroke='#111' stroke-width='0.9'/><polygon points='60,8 57.5,14 62.5,14' fill='#111'/><line x1='20.4' y1='109.2' x2='60' y2='30' stroke='#111' stroke-width='1.6'/><line x1='60' y1='30' x2='130.4' y2='100.4' stroke='#111' stroke-width='1.6'/><circle cx='38' cy='74' r='2' fill='#111'/><circle cx='60' cy='30' r='2' fill='#111'/><circle cx='104' cy='74' r='2' fill='#111'/><text x='137' y='85' font-family='STIX Two Text, serif' font-style='italic' font-size='10'>x</text><text x='64' y='15' font-family='STIX Two Text, serif' font-style='italic' font-size='10'>y</text><text x='63' y='85' font-family='STIX Two Text, serif' font-size='9.5'>O</text><text x='24' y='69' font-family='STIX Two Text, serif' font-size='9'>-1</text><text x='50' y='33' font-family='STIX Two Text, serif' font-size='9'>2</text><text x='103' y='69' font-family='STIX Two Text, serif' font-size='9'>2</text><text x='84' y='25' font-family='STIX Two Text, serif' font-style='italic' font-size='10'>y = g(x)</text></svg></div>",
+      "afterBoxText": "함수 $h(x) = x - 2$에 대하여 합성함수 $y = (f \\circ g \\circ h)(x)$의 그래프와 직선 $y = \\dfrac{1}{2}x - 1$의 교점의 $x$좌표를 모두 구하는 풀이과정과 답을 쓰시오.",
+      "answer": "$\\dfrac{6}{7}, \\; \\dfrac{10}{3}$",
+      "source": "2025 기말 서답 6번 변형 킬러",
+      "solution": "$g(x-2) = 2x-2\\;(x<2),\\; -x+4\\;(x\\ge 2)$. $g(x-2)=0$인 경계 $x=1, 4$로 $4$구간 분할 후 $y = \\frac{1}{2}x - 1$과 연립:\n(i) $x<1$: $4x-4 = \\frac{1}{2}x-1 \\implies x = \\frac{6}{7}$ (성립)\n(ii) $1 \\le x < 2$: $2x-2 = \\frac{1}{2}x-1 \\implies x = \\frac{2}{3}$ (제외)\n(iii) $2 \\le x \\le 4$: $-x+4 = \\frac{1}{2}x-1 \\implies x = \\frac{10}{3}$ (성립)\n(iv) $x>4$: $-2x+8 = \\frac{1}{2}x-1 \\implies x = \\frac{18}{5}$ (제외).",
+      "rubric": "1단계 식 도출(2점) + 4구간 분할(4점) + 각 구간 연립 및 범위 검증(4점)."
+    }
+  ]
+};
+
+const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
+const STORAGE_KEY = "exam_generator_mk1_json_v1";
+
+// ==================== 2. TEXT & MATH FORMATTERS ====================
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Preserves LaTeX math segments ($...$, $$...$$), escapes HTML elsewhere, supports **bold** and newlines
+function formatRichText(raw) {
+  if (raw == null) return "";
+  const text = String(raw);
+  const mathTokens = [];
+  // Extract $$...$$ and $...$ first so we don't mangle <, >, *, etc. inside math
+  const tokenized = text.replace(/(\$\$[\s\S]*?\$\$|\$(?:\\.|[^$\\])+\$)/g, (match) => {
+    const idx = mathTokens.length;
+    mathTokens.push(match);
+    return `@@MATH_${idx}@@`;
+  });
+
+  let safe = escapeHtml(tokenized);
+  safe = safe.replace(/\*\*([\s\S]*?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\r?\n/g, "<br>");
+
+  // Restore math blocks verbatim for KaTeX auto-render
+  return safe.replace(/@@MATH_(\d+)@@/g, (_, idx) => mathTokens[Number(idx)]);
+}
+
+function autoChoiceCols(choices) {
+  if (!Array.isArray(choices) || choices.length === 0) return 3;
+  const plainLens = choices.map(c => String(c).replace(/\$[\s\S]*?\$/g, "XXXX").length);
+  const maxLen = Math.max(...plainLens);
+  const hasFrac = choices.some(c => /\\dfrac|\\frac/.test(String(c)));
+  if (maxLen > 24) return 1;
+  if (maxLen > 14) return 2;
+  if (maxLen <= 6 && !hasFrac && choices.length === 5) return 5;
+  return 3;
+}
+
+function chunkArray(arr, size) {
+  const res = [];
+  for (let i = 0; i < arr.length; i += size) {
+    res.push(arr.slice(i, i + size));
+  }
+  return res;
+}
+
+// ==================== 3. QUESTION BLOCK BUILDER ====================
+function buildQuestionHTML(q, displayLabel) {
+  const flexStyle = q.flex ? `style="flex:${Number(q.flex)};"` : "";
+  const ptsText = typeof q.points === "number"
+    ? (q.type === "frq" && q.partialCredit !== false ? `[${q.points}점, 부분점수 있음]` : `[${q.points}점]`)
+    : (q.points ? `[${q.points}]` : "");
+
+  const hasAfter = Boolean(q.afterBoxText);
+  const stemPts = hasAfter ? "" : ` <span class="pts">${escapeHtml(ptsText)}</span>`;
+  const afterPts = hasAfter ? ` <span class="pts">${escapeHtml(ptsText)}</span>` : "";
+
+  let html = `<div class="q-block" ${flexStyle}>`;
+  html += `<div class="q-text"><span class="q-num">${escapeHtml(displayLabel)}</span> ${formatRichText(q.stem)}${stemPts}</div>`;
+
+  if (q.svg) {
+    html += `<div class="fig-wrap">${q.svg}</div>`;
+  }
+
+  if (Array.isArray(q.cond) && q.cond.length > 0) {
+    html += `<div class="cond-box">`;
+    q.cond.forEach(line => {
+      html += `<div>${formatRichText(line)}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  if (hasAfter) {
+    html += `<div class="q-text" style="margin-top:4px;">${formatRichText(q.afterBoxText)}${afterPts}</div>`;
+  }
+
+  if (Array.isArray(q.bogi) && q.bogi.length > 0) {
+    const bCols = q.bogiCols || 1;
+    html += `<div class="bogi-box"><span class="bogi-title">&lt; 보 기 &gt;</span><div class="bogi-items bcol-${bCols}">`;
+    q.bogi.forEach(item => {
+      html += `<div>${formatRichText(item)}</div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  if (q.type === "mc" && Array.isArray(q.choices) && q.choices.length > 0) {
+    const cols = q.choiceCols || autoChoiceCols(q.choices);
+    html += `<div class="choices col-${cols}">`;
+    q.choices.forEach((choice, idx) => {
+      const str = String(choice).trim();
+      const alreadyCircled = /^[①②③④⑤⑥⑦⑧⑨⑩]/.test(str);
+      const prefix = alreadyCircled ? "" : `<span class="c-num">${CIRCLED[idx] || (idx + 1) + ")"}</span>`;
+      html += `<div class="choice-item">${prefix}<span>${formatRichText(str)}</span></div>`;
+    });
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+// ==================== 4. FULL EXAM + SOLUTION RENDERER ====================
+function renderExam(data) {
+  if (!data || !Array.isArray(data.questions)) {
+    throw new Error("최상위에 'questions' 배열이 필요합니다.");
+  }
+
+  const meta = Object.assign({
+    examTitle: "실전 모의평가",
+    dateInfo: "",
+    subjectTitle: "공통수학2",
+    subHeader: "[ 공 통 수 학 2 ]",
+    timeLimit: "50분",
+    schoolName: "",
+    footerLeft: "",
+    frqNotice: "아래부터는 서답형 문항입니다. 지시 내용을 잘 읽고 풀이과정과 답을 정확히 작성하기 바랍니다.",
+    mcPerColumn: 3,
+    frqPerColumn: 2,
+    solMcPerColumn: 6,
+    solFrqPerColumn: 2
+  }, data.meta || {});
+
+  const mcList = [];
+  const frqList = [];
+  let mcIdx = 1, frqIdx = 1;
+
+  data.questions.forEach(q => {
+    const item = Object.assign({}, q);
+    if (item.type === "frq") {
+      item._num = item.number ?? frqIdx;
+      item._label = typeof item._num === "number" ? `[서답형 ${item._num}]` : String(item._num);
+      frqList.push(item);
+      frqIdx++;
+    } else {
+      item.type = "mc";
+      item._num = item.number ?? mcIdx;
+      item._label = typeof item._num === "number" ? `${item._num}.` : String(item._num);
+      mcList.push(item);
+      mcIdx++;
+    }
+  });
+
+  const sumPts = list => Math.round(list.reduce((acc, q) => acc + (typeof q.points === "number" ? q.points : 0), 0) * 100) / 100;
+  const mcPts = sumPts(mcList);
+  const frqPts = sumPts(frqList);
+  const totalPts = Math.round((mcPts + frqPts) * 100) / 100;
+
+  const scoreSummary = meta.scoreSummary ||
+    `● 객관식 ${mcList.length}문항(${mcPts}점)` +
+    (frqList.length > 0 ? ` + 서답형 ${frqList.length}문항(${frqPts}점, 부분점수 있음)` : "") +
+    ` = ${totalPts}점`;
+
+  const examPages = [];
+  const mcPerPage = Math.max(2, Number(meta.mcPerColumn) * 2);
+  chunkArray(mcList, mcPerPage).forEach(pageQs => {
+    const leftCount = Math.ceil(pageQs.length / 2);
+    examPages.push({
+      kind: "mc",
+      left: pageQs.slice(0, leftCount),
+      right: pageQs.slice(leftCount)
+    });
+  });
+
+  const frqPerPage = Math.max(2, Number(meta.frqPerColumn) * 2);
+  chunkArray(frqList, frqPerPage).forEach((pageQs, idx) => {
+    const leftCount = Math.ceil(pageQs.length / 2);
+    examPages.push({
+      kind: "frq",
+      isFirstFrq: idx === 0,
+      left: pageQs.slice(0, leftCount),
+      right: pageQs.slice(leftCount)
+    });
+  });
+
+  const totalExamPages = examPages.length;
+  let allHtml = "";
+
+  examPages.forEach((pg, pageIdx) => {
+    const isFirst = pageIdx === 0;
+    let headerHtml = "";
+    if (isFirst) {
+      headerHtml = `
+        <div class="exam-header">
+          <div class="exam-top-row">
+            <span>${escapeHtml(meta.examTitle)}</span>
+            <span>${escapeHtml(meta.dateInfo)}</span>
+          </div>
+          <div class="exam-title">${escapeHtml(meta.subjectTitle)}</div>
+          <div class="exam-sub">
+            <span>${escapeHtml(scoreSummary)}</span>
+            <span>제한시간 : ${escapeHtml(meta.timeLimit)}</span>
+          </div>
+        </div>`;
+    } else {
+      headerHtml = `<div class="sub-header">${escapeHtml(meta.subHeader)}</div>`;
+    }
+
+    const leftNotice = (pg.kind === "frq" && pg.isFirstFrq && meta.frqNotice)
+      ? `<div class="notice-bar">${escapeHtml(meta.frqNotice)}</div>`
+      : "";
+
+    const leftHtml = leftNotice + pg.left.map(q => buildQuestionHTML(q, q._label)).join("");
+    const rightHtml = pg.right.map(q => buildQuestionHTML(q, q._label)).join("");
+
+    allHtml += `
+      <section class="sheet sheet-exam">
+        ${headerHtml}
+        <div class="exam-grid">
+          <div class="col-left">${leftHtml}</div>
+          <div class="col-right">${rightHtml}</div>
+        </div>
+        <div class="footer-bar">
+          <span>${escapeHtml(meta.footerLeft || meta.subjectTitle)}</span>
+          <span class="page-badge">${pageIdx + 1} / ${totalExamPages}</span>
+          <span>${escapeHtml(meta.schoolName)}</span>
+        </div>
+      </section>`;
+  });
+
+  const allSolutions = [...mcList, ...frqList];
+  const hasAnySolution = allSolutions.some(q => q.answer || q.solution);
+
+  if (hasAnySolution) {
+    const solPages = [];
+    const firstPageCap = Math.max(4, Number(meta.solMcPerColumn) * 2);
+
+    if (allSolutions.length <= firstPageCap) {
+      const mid = Math.ceil(allSolutions.length / 2);
+      solPages.push({
+        hasTable: true,
+        title: "정답표 및 상세 해설",
+        left: allSolutions.slice(0, mid),
+        right: allSolutions.slice(mid)
+      });
+    } else {
+      const p1Items = allSolutions.slice(0, firstPageCap);
+      const mid1 = Math.ceil(p1Items.length / 2);
+      solPages.push({
+        hasTable: true,
+        title: `정답표 및 상세 해설 (1 ~ ${p1Items.length}번)`,
+        left: p1Items.slice(0, mid1),
+        right: p1Items.slice(mid1)
+      });
+
+      const rest = allSolutions.slice(firstPageCap);
+      const restMc = rest.filter(q => q.type === "mc");
+      const restFrq = rest.filter(q => q.type === "frq");
+
+      if (restMc.length > 0 && restMc.length <= Number(meta.solMcPerColumn) + 1 && restFrq.length <= 5) {
+        solPages.push({
+          hasTable: false,
+          title: "상세 해설 및 서답형 채점 기준",
+          left: restMc,
+          right: restFrq
+        });
+      } else {
+        const perRestPage = Math.max(4, Number(meta.solMcPerColumn) * 2);
+        chunkArray(rest, perRestPage).forEach(chunk => {
+          const m = Math.ceil(chunk.length / 2);
+          solPages.push({
+            hasTable: false,
+            title: "상세 해설 및 서답형 채점 기준",
+            left: chunk.slice(0, m),
+            right: chunk.slice(m)
+          });
+        });
+      }
+    }
+
+    let tableHtml = `<table class="ans-table">`;
+    if (mcList.length > 0) {
+      tableHtml += `<tr><th>문항</th>` + mcList.map(q => `<td>${escapeHtml(q._num)}</td>`).join("") + `</tr>`;
+      tableHtml += `<tr><th>정답</th>` + mcList.map(q => `<td><strong>${formatRichText(q.answer || "-")}</strong></td>`).join("") + `</tr>`;
+    }
+    if (frqList.length > 0) {
+      const colTotal = Math.max(mcList.length, frqList.length);
+      const baseSpan = Math.floor(colTotal / frqList.length);
+      let rem = colTotal % frqList.length;
+      tableHtml += `<tr><th>서답형</th>`;
+      frqList.forEach(q => {
+        const span = baseSpan + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem--;
+        tableHtml += `<td colspan="${span}"><strong>${escapeHtml(q._label)}</strong> ${formatRichText(q.answer || "-")}</td>`;
+      });
+      tableHtml += `</tr>`;
+    }
+    tableHtml += `</table>`;
+
+    const renderSolItem = q => {
+      const srcTag = q.source ? `<span class="tag-src">[${escapeHtml(q.source)}]</span>` : "";
+      const ansText = q.answer ? `정답 ${formatRichText(q.answer)}` : "";
+      const rubricHtml = q.rubric
+        ? `<div class="rubric-box"><strong>[감점 방지 / 채점 기준]</strong> ${formatRichText(q.rubric)}</div>`
+        : "";
+      return `
+        <div class="sol-item">
+          <div class="sol-title">${escapeHtml(q._label)} ${ansText} ${srcTag}</div>
+          <div>${formatRichText(q.solution || "")}</div>
+          ${rubricHtml}
+        </div>`;
+    };
+
+    solPages.forEach((sp, sIdx) => {
+      allHtml += `
+        <section class="sheet sheet-solution">
+          <div class="ans-header">
+            <h2>${escapeHtml(sp.title)}</h2>
+            <span style="font-size:8.4pt;">${escapeHtml(meta.subjectTitle)}</span>
+          </div>
+          ${sp.hasTable ? tableHtml : ""}
+          <div class="sol-two-col">
+            <div class="sol-col-left">${sp.left.map(renderSolItem).join("")}</div>
+            <div class="sol-col-right">${sp.right.map(renderSolItem).join("")}</div>
+          </div>
+          <div class="footer-bar">
+            <span>${escapeHtml(meta.examTitle)}</span>
+            <span class="page-badge">해설 ${sIdx + 1} / ${solPages.length}</span>
+            <span>${escapeHtml(meta.schoolName)}</span>
+          </div>
+        </section>`;
+    });
+  }
+
+  const root = document.getElementById("paperRoot");
+  root.innerHTML = allHtml;
+
+  if (typeof renderMathInElement === "function") {
+    document.getElementById("katexWarn").style.display = "none";
+    renderMathInElement(root, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$", right: "$", display: false }
+      ],
+      throwOnError: false,
+      strict: false
+    });
+  } else {
+    document.getElementById("katexWarn").style.display = "block";
+  }
+
+  document.getElementById("statsMsg").textContent =
+    `객관 ${mcList.length} + 서답 ${frqList.length} (${totalPts}점) · 총 ${totalExamPages}p`;
+}
+
+// ==================== 5. EDITOR & UI HANDLERS ====================
+function renderFromEditor() {
+  const raw = document.getElementById("jsonInput").value;
+  const statusEl = document.getElementById("statusMsg");
+  try {
+    const data = JSON.parse(raw);
+    renderExam(data);
+    localStorage.setItem(STORAGE_KEY, raw);
+    statusEl.className = "status-ok";
+    statusEl.textContent = "✓ 렌더링 완료";
+  } catch (err) {
+    statusEl.className = "status-err";
+    statusEl.textContent = "✗ JSON 오류: " + err.message;
+  }
+}
+
+function loadSample() {
+  const pretty = JSON.stringify(SAMPLE_DATA, null, 2);
+  document.getElementById("jsonInput").value = pretty;
+  renderFromEditor();
+}
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById("jsonInput").value = e.target.result;
+    renderFromEditor();
+  };
+  reader.readAsText(file, "UTF-8");
+  event.target.value = "";
+}
+
+function downloadJSON() {
+  const raw = document.getElementById("jsonInput").value;
+  let filename = "exam_data.json";
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed.meta && parsed.meta.subjectTitle) {
+      filename = parsed.meta.subjectTitle.replace(/\s+/g, "_") + "_exam.json";
+    }
+  } catch (_) {}
+  const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function copyPromptTemplate() {
+  const promptText = `아래 JSON 스키마로 시험지를 만들어줘. 수식은 표준 LaTeX($...$, $$...$$)를 사용하고 JSON 문자열 안에서 백슬래시는 반드시 \\\\로 이스케이프해줘.
+
+{
+  "meta": {
+    "examTitle": "2026학년도 제2학기 기말시험 대비 모의평가",
+    "dateInfo": "2026년 12월 OO일 1교시 대비",
+    "subjectTitle": "1학년   과목명",
+    "subHeader": "[ 과 목 명 ]",
+    "timeLimit": "50분",
+    "schoolName": "학교명",
+    "footerLeft": "( 과목명 )   ( 1 )학년   ( 2 )학기   기말대비",
+    "mcPerColumn": 3,
+    "frqPerColumn": 2
+  },
+  "questions": [
+    {
+      "type": "mc",
+      "points": 3.5,
+      "stem": "문제 본문 ($x^2 + 1 = 0$)",
+      "cond": ["(가) 조건1", "(나) 조건2"],
+      "bogi": ["ㄱ. 보기1", "ㄴ. 보기2", "ㄷ. 보기3"],
+      "bogiCols": 1,
+      "svg": "",
+      "afterBoxText": "",
+      "choices": ["$1$", "$2$", "$3$", "$4$", "$5$"],
+      "choiceCols": 5,
+      "flex": 1,
+      "answer": "③",
+      "source": "교과서 p.OO 변형",
+      "solution": "해설 내용"
+    },
+    {
+      "type": "frq",
+      "points": 8,
+      "partialCredit": true,
+      "stem": "서답형 문제 본문",
+      "answer": "$10$",
+      "source": "서술형 핵심",
+      "solution": "상세 풀이",
+      "rubric": "감점 주의 포인트"
+    }
+  ]
+}`;
+
+  const statusEl = document.getElementById("statusMsg");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(promptText).then(() => {
+      statusEl.className = "status-ok";
+      statusEl.textContent = "✓ AI 요청용 스키마가 클립보드에 복사되었습니다!";
+    }).catch(() => fallbackCopy(promptText));
+  } else {
+    fallbackCopy(promptText);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+  const statusEl = document.getElementById("statusMsg");
+  statusEl.className = "status-ok";
+  statusEl.textContent = "✓ AI 요청용 스키마 복사 완료!";
+}
+
+function updateZoom(val) {
+  document.documentElement.style.setProperty("--preview-zoom", val / 100);
+  document.getElementById("zoomLabel").textContent = val + "%";
+}
+
+function updatePrintMode() {
+  const mode = document.getElementById("printMode").value;
+  document.body.classList.remove("mode-exam-only", "mode-sol-only");
+  if (mode === "exam-only") document.body.classList.add("mode-exam-only");
+  if (mode === "sol-only") document.body.classList.add("mode-sol-only");
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById("sidebar");
+  const btn = document.getElementById("toggleBtn");
+  sb.classList.toggle("collapsed");
+  btn.textContent = sb.classList.contains("collapsed") ? "▶ 에디터 열기" : "◀ 에디터 숨기기";
+}
+
+// Auto-render with debounce + Ctrl+Enter shortcut + Tab indent
+let debounceTimer = null;
+const editorEl = document.getElementById("jsonInput");
+
+editorEl.addEventListener("input", () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(renderFromEditor, 450);
+});
+
+editorEl.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    renderFromEditor();
+  }
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const start = editorEl.selectionStart;
+    const end = editorEl.selectionEnd;
+    editorEl.value = editorEl.value.substring(0, start) + "  " + editorEl.value.substring(end);
+    editorEl.selectionStart = editorEl.selectionEnd = start + 2;
+  }
+});
+
+// Wait for KaTeX scripts to finish loading before first render
+window.addEventListener("load", () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    editorEl.value = saved;
+    try {
+      renderExam(JSON.parse(saved));
+      document.getElementById("statusMsg").textContent = "✓ 저장된 작업 복원 완료";
+      return;
+    } catch (_) {}
+  }
+  loadSample();
+});
+</script>
+</body>
+</html>
