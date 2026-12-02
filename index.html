@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>시험지 생성기 v1.1.2 — 공통지문 · 여백 최적화 · 서답형 분리</title>
+<title>시험지 생성기 v1.2.2 — 수학 · 국어 · 과학 통합판 (바닥글 겹침 방지)</title>
 
 <!-- Google Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +13,7 @@
 <!-- KaTeX (v0.16.11) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 
 <style>
@@ -345,6 +346,8 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     min-height: 0;
+    margin-bottom: 3mm;
+    overflow: hidden;
   }
   .col-left {
     padding-right: 6.2mm;
@@ -432,6 +435,202 @@
     margin-bottom: 5mm;
     padding-bottom: 10mm;
   }
+
+  /* Science mode: compact top-down stacking with balanced table/diagram breathing room */
+  .mode-science .q-block {
+    flex: 0 0 auto;
+    margin-bottom: 4.5mm;
+  }
+  .mode-science .q-block.frq-block {
+    margin-bottom: 5.5mm;
+    padding-bottom: 8mm;
+  }
+
+  /* Inline Boxed Blank: [[㉠]] */
+  .blank-box {
+    display: inline-block;
+    border: 0.75pt solid #111;
+    padding: 0 4.5px;
+    margin: 0 1.5px;
+    min-width: 20px;
+    text-align: center;
+    line-height: 1.32;
+    background: #fff;
+    font-weight: 600;
+    vertical-align: baseline;
+  }
+
+  /* Titled Modular Box ([실험 과정], [화학 반응식], [대화 내용] 등) */
+  .sci-box {
+    border: 0.75pt solid #222;
+    padding: 6.5px 9px;
+    margin: 6.5px 0 5px 0;
+    background: #fcfcfd;
+    font-size: 8.95pt;
+    line-height: 1.54;
+  }
+  .sci-box-title {
+    font-weight: 700;
+    font-size: 8.7pt;
+    text-align: center;
+    margin-bottom: 4px;
+    letter-spacing: 0.5px;
+  }
+  .sci-box-line {
+    margin: 0 0 2.5px 0;
+    text-align: justify;
+  }
+  .sci-box-line:last-child { margin-bottom: 0; }
+
+  /* In-Question Data Table ([실험 결과] 등) */
+  .q-table-wrap {
+    margin: 6.5px 0 5px 0;
+  }
+  .q-table-title {
+    font-weight: 700;
+    font-size: 8.65pt;
+    text-align: center;
+    margin-bottom: 3px;
+  }
+  .q-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.55pt;
+    line-height: 1.42;
+    text-align: center;
+  }
+  .q-table th, .q-table td {
+    border: 0.65pt solid #333;
+    padding: 3.5px 5px;
+    vertical-align: middle;
+  }
+  .q-table th {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+  .q-table td.left {
+    text-align: left;
+  }
+
+  /* Table-style Multiple Choices (산화/환원 분류표 등) */
+  .choice-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6.5px;
+    font-size: 8.7pt;
+    line-height: 1.38;
+    text-align: center;
+  }
+  .choice-table th, .choice-table td {
+    border: 0.65pt solid #444;
+    padding: 3px 4px;
+    vertical-align: middle;
+  }
+  .choice-table th {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+  .choice-table td.c-idx {
+    width: 24px;
+    font-weight: 700;
+    background: #fafafa;
+  }
+
+  /* Chat / Dialogue UI (생성형 AI 대화형 문항 등) */
+  .chat-box {
+    border: 0.75pt solid #333;
+    padding: 7px 8px;
+    margin: 6.5px 0 5px 0;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 8.6pt;
+    line-height: 1.45;
+  }
+  .chat-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .chat-row.right {
+    flex-direction: row-reverse;
+  }
+  .chat-sender {
+    font-size: 7.7pt;
+    font-weight: 700;
+    padding: 1.5px 5px;
+    border: 0.6pt solid #475569;
+    border-radius: 3px;
+    background: #fff;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .chat-bubble {
+    border: 0.65pt solid #475569;
+    border-radius: 6px;
+    padding: 4px 7px;
+    background: #fff;
+    max-width: 82%;
+    text-align: justify;
+  }
+  .chat-row.right .chat-bubble {
+    background: #eef2f6;
+  }
+
+  /* Figure Caption & Footnote */
+  .fig-caption {
+    font-size: 8.2pt;
+    text-align: center;
+    color: #333;
+    margin-top: 2px;
+  }
+  .q-footnote {
+    font-size: 8pt;
+    color: #334155;
+    margin-top: 4px;
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  /* Free-Response Sub-Questions ((1), (2), (3)) */
+  .sub-q-list {
+    margin-top: 5.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sub-q-item {
+    text-align: justify;
+    padding-left: 2px;
+  }
+  .sub-q-label {
+    font-weight: 700;
+    margin-right: 3px;
+  }
+  .mode-science .sub-q-item {
+    padding-bottom: 5mm;
+  }
+  .mode-math .sub-q-item {
+    padding-bottom: 10mm;
+  }
+
+  /* End-of-Exam Verification Notice (※ 확인 사항) */
+  .end-notice-box {
+    border: 0.85pt solid #222;
+    padding: 6px 9px;
+    margin-top: auto;
+    background: #fafafa;
+    font-size: 8.2pt;
+    line-height: 1.48;
+    break-inside: avoid;
+    flex-shrink: 0;
+  }
+  .end-notice-title {
+    font-weight: 800;
+    margin-bottom: 2.5px;
+  }
+
   .col-left > :last-child,
   .col-right > :last-child {
     margin-bottom: 0 !important;
@@ -749,15 +948,16 @@
     <div class="sb-header">
       <div class="sb-title">
         <span>시험지 생성기</span>
-        <span class="mk-badge">v1.1.2</span>
+        <span class="mk-badge">v1.2.2</span>
       </div>
-      <span style="font-size:11px; color:#94a3b8;">공통지문 · 자동 페이지</span>
+      <span style="font-size:11px; color:#94a3b8;">수학 · 국어 · 과학</span>
     </div>
 
     <div class="sb-toolbar">
       <button class="btn btn-primary" onclick="renderFromEditor()" title="Ctrl+Enter">⚡ 렌더링</button>
-      <button class="btn" onclick="loadSample('math')">📐 수학 예시</button>
-      <button class="btn" onclick="loadSample('reading')">📖 국어·지문 예시</button>
+      <button class="btn" onclick="loadSample('math')">📐 수학</button>
+      <button class="btn" onclick="loadSample('reading')">📖 국어</button>
+      <button class="btn" onclick="loadSample('science')">🧪 과학</button>
       <button class="btn" onclick="document.getElementById('fileUpload').click()">📂 열기</button>
       <button class="btn" onclick="downloadJSON()">💾 저장</button>
       <button class="btn btn-green" onclick="copyPromptTemplate()">📎 AI 양식</button>
@@ -771,6 +971,7 @@
           <option value="auto">자동 감지</option>
           <option value="math">수학·계산형</option>
           <option value="reading">국어·지문형</option>
+          <option value="science">과학·자료형</option>
         </select>
       </div>
       <div>
@@ -1303,11 +1504,272 @@ const SAMPLES = {
       "rubric": "① 시련·외로움의 상황 제시(4점) + ② 굴하지 않는 의지적 태도 명시(6점)."
     }
   ]
+},
+  science: {
+  "meta": {
+    "examTitle": "2026학년도 제2학기 기말시험 대비 실전 모의평가",
+    "dateInfo": "2026년 12월 4일 2교시 대비",
+    "subjectTitle": "1학년   통합과학2",
+    "subHeader": "[ 통 합 과 학 2 ]",
+    "timeLimit": "50분",
+    "schoolName": "경북대학교사범대학부설고등학교",
+    "footerLeft": "( 통합과학2 )   ( 1 )학년   ( 2 )학기   기말대비",
+    "layoutMode": "science",
+    "frqNotice": "아래부터는 서답형 문항입니다. 지시 내용을 잘 읽고 답안지의 해당 답란에 작성하기 바랍니다.",
+    "endNotice": [
+      "답안지의 해당란에 필요한 내용을 정확히 기입(표기)하였는지 확인하시오."
+    ]
+  },
+  "questions": [
+    {
+      "type": "mc",
+      "points": 3.2,
+      "stem": "다음은 자연과 인류의 역사에 큰 변화를 가져온 화학 반응에 대한 설명이다.",
+      "blocks": [
+        {
+          "type": "box",
+          "lines": [
+            "○ 광합성 과정에서 이산화 탄소($\\ce{CO2}$)와 물($\\ce{H2O}$)이 반응하여 포도당과 [[㉠]]이(가) 생성된다.",
+            "○ 철의 제련 과정에서 산화 철(Ⅲ)($\\ce{Fe2O3}$)은 일산화 탄소($\\ce{CO}$)와 반응하여 [[㉡]]으로 환원된다.",
+            "○ 메테인($\\ce{CH4}$)이 [[㉠]]와(과) 반응하여 완전 연소하면 열에너지가 방출된다."
+          ]
+        },
+        {
+          "type": "text",
+          "content": "이에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?"
+        },
+        {
+          "type": "bogi",
+          "items": [
+            "ㄱ. [[㉠]]은 산소($\\ce{O2}$)이다.",
+            "ㄴ. 철의 제련 과정에서 $\\ce{CO}$는 산화된다.",
+            "ㄷ. 세 반응은 모두 산소의 이동이 관여하는 산화·환원 반응이다."
+          ]
+        }
+      ],
+      "choices": [
+        "ㄱ",
+        "ㄴ",
+        "ㄱ, ㄷ",
+        "ㄴ, ㄷ",
+        "ㄱ, ㄴ, ㄷ"
+      ],
+      "choiceCols": 3,
+      "answer": "⑤",
+      "source": "통합과학2 산화·환원 핵심",
+      "solution": "광합성 생성 기체 [[㉠]]은 $\\ce{O2}$, 제련 생성물 [[㉡]]은 $\\ce{Fe}$이다.\n철의 제련($\\ce{Fe2O3 + 3CO -> 2Fe + 3CO2}$)에서 $\\ce{CO}$는 산소를 얻어 산화되며, 광합성·철의 제련·연소는 모두 산화·환원 반응이다."
+    },
+    {
+      "type": "mc",
+      "points": 3.4,
+      "stem": "다음은 두 가지 산화·환원 반응의 화학 반응식이다.",
+      "blocks": [
+        {
+          "type": "box",
+          "title": "[화학 반응식]",
+          "lines": [
+            "(가) $\\ce{2CuO + C -> 2Cu + CO2}$",
+            "(나) $\\ce{Cu + 2Ag+ -> Cu^2+ + 2Ag}$"
+          ]
+        },
+        {
+          "type": "text",
+          "content": "(가)와 (나)에서 산화되는 물질과 환원되는 물질을 바르게 짝 지은 것은?"
+        }
+      ],
+      "choiceTable": {
+        "headers": [
+          "(가) 산화",
+          "(가) 환원",
+          "(나) 산화",
+          "(나) 환원"
+        ],
+        "rows": [
+          [
+            "$\\ce{CuO}$",
+            "$\\ce{C}$",
+            "$\\ce{Cu}$",
+            "$\\ce{Ag+}$"
+          ],
+          [
+            "$\\ce{C}$",
+            "$\\ce{CuO}$",
+            "$\\ce{Cu}$",
+            "$\\ce{Ag+}$"
+          ],
+          [
+            "$\\ce{C}$",
+            "$\\ce{CuO}$",
+            "$\\ce{Ag+}$",
+            "$\\ce{Cu}$"
+          ],
+          [
+            "$\\ce{CuO}$",
+            "$\\ce{C}$",
+            "$\\ce{Ag+}$",
+            "$\\ce{Cu}$"
+          ],
+          [
+            "$\\ce{C}$",
+            "$\\ce{CO2}$",
+            "$\\ce{Cu}$",
+            "$\\ce{Ag}$"
+          ]
+        ]
+      },
+      "answer": "②",
+      "source": "산화·환원 표 선지 유형",
+      "solution": "(가)에서 $\\ce{C}$는 산소를 얻어 산화, $\\ce{CuO}$는 산소를 잃어 환원된다.\n(나)에서 $\\ce{Cu}$는 전자를 잃고 산화, $\\ce{Ag+}$는 전자를 얻어 환원된다."
+    },
+    {
+      "type": "mc",
+      "points": 3.6,
+      "stem": "다음은 묽은 염산($\\ce{HCl}$)과 수산화 나트륨($\\ce{NaOH}$) 수용액의 중화 반응 실험이다.",
+      "blocks": [
+        {
+          "type": "box",
+          "title": "[실험 과정]",
+          "lines": [
+            "(가) 온도가 같은 묽은 염산과 수산화 나트륨 수용액을 표와 같은 부피비로 혼합하여 용액 A~C를 만든다.",
+            "(나) 각 혼합 용액의 최고 온도와 BTB 용액을 떨어뜨렸을 때의 색깔을 관찰한다."
+          ]
+        },
+        {
+          "type": "table",
+          "title": "[실험 결과]",
+          "headers": [
+            "혼합 용액",
+            "$\\ce{HCl}$($\\text{mL}$)",
+            "$\\ce{NaOH}$($\\text{mL}$)",
+            "최고 온도($^\\circ\\text{C}$)",
+            "BTB 색깔"
+          ],
+          "rows": [
+            [
+              "A",
+              "$20$",
+              "$10$",
+              "$24.5$",
+              "노란색"
+            ],
+            [
+              "B",
+              "$15$",
+              "$15$",
+              "$27.0$",
+              "[[㉠]]"
+            ],
+            [
+              "C",
+              "$10$",
+              "$20$",
+              "$24.5$",
+              "파란색"
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "content": "이에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은? (단, 혼합 전 두 수용액의 온도와 단위 부피당 이온 수는 같다.)"
+        },
+        {
+          "type": "bogi",
+          "items": [
+            "ㄱ. [[㉠]]은 초록색이다.",
+            "ㄴ. 생성된 물($\\ce{H2O}$) 분자 수는 A와 C가 같다.",
+            "ㄷ. 혼합 용액에 들어 있는 전체 이온 수는 B가 A보다 크다."
+          ]
+        }
+      ],
+      "choices": [
+        "ㄱ",
+        "ㄷ",
+        "ㄱ, ㄴ",
+        "ㄴ, ㄷ",
+        "ㄱ, ㄴ, ㄷ"
+      ],
+      "choiceCols": 3,
+      "answer": "③",
+      "source": "중화 반응 실험 및 표 분석",
+      "solution": "같은 농도·같은 부피를 섞은 B가 완전 중화점(중성, BTB 초록색)이다(ㄱ 참).\nA와 C는 모두 한계 반응물이 $10\\text{ mL}$이므로 생성된 물 분자 수가 같다(ㄴ 참).\n전체 혼합 부피가 모두 $30\\text{ mL}$이고 1가 산·염기 반응이므로 전체 이온 수는 A, B, C 모두 같다(ㄷ 거짓)."
+    },
+    {
+      "type": "mc",
+      "points": 3.8,
+      "stem": "그래프는 일정량의 묽은 염산($\\ce{HCl}$)에 수산화 나트륨($\\ce{NaOH}$) 수용액을 조금씩 가할 때, 혼합 용액 속 이온 A, B의 수 변화를 나타낸 것이다.",
+      "blocks": [
+        {
+          "type": "svg",
+          "content": "<svg width='185' height='118' viewBox='0 0 200 126' xmlns='http://www.w3.org/2000/svg'><line x1='34' y1='102' x2='186' y2='102' stroke='#111' stroke-width='1.1'/><polygon points='186,102 180,99 180,105' fill='#111'/><line x1='34' y1='102' x2='34' y2='12' stroke='#111' stroke-width='1.1'/><polygon points='34,12 31,18 37,18' fill='#111'/><line x1='34' y1='42' x2='104' y2='102' stroke='#111' stroke-width='1.6'/><line x1='104' y1='102' x2='174' y2='42' stroke='#111' stroke-width='1.6' stroke-dasharray='4,2.5'/><line x1='34' y1='42' x2='174' y2='42' stroke='#999' stroke-width='0.7' stroke-dasharray='2,2'/><line x1='104' y1='42' x2='104' y2='102' stroke='#999' stroke-width='0.7' stroke-dasharray='2,2'/><text x='10' y='45' font-family='STIX Two Text, serif' font-size='10'>2N</text><text x='22' y='105' font-family='STIX Two Text, serif' font-size='10'>0</text><text x='98' y='115' font-family='STIX Two Text, serif' font-size='10'>V</text><text x='166' y='115' font-family='STIX Two Text, serif' font-size='10'>2V</text><text x='56' y='60' font-family='STIX Two Text, serif' font-weight='bold' font-size='10.5'>A</text><text x='146' y='60' font-family='STIX Two Text, serif' font-weight='bold' font-size='10.5'>B</text><text x='4' y='24' font-family='Noto Serif KR, serif' font-size='8.5'>이온 수</text><text x='115' y='124' font-family='Noto Serif KR, serif' font-size='8.5'>가한 NaOH 부피</text></svg>"
+        },
+        {
+          "type": "text",
+          "content": "이에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?"
+        },
+        {
+          "type": "bogi",
+          "items": [
+            "ㄱ. A는 $\\ce{H+}$이고, B는 $\\ce{OH-}$이다.",
+            "ㄴ. 가한 $\\ce{NaOH}$ 부피가 $V$일 때 혼합 용액의 pH는 $7$이다.",
+            "ㄷ. 가한 $\\ce{NaOH}$ 부피가 $2V$일 때 용액 속 $\\ce{Na+}$ 수는 $4N$이다."
+          ]
+        }
+      ],
+      "footnote": "* 혼합 전 온도는 $25^\\circ\\text{C}$이며, 반응 외 다른 이온 변화는 무시한다.",
+      "choices": [
+        "ㄱ",
+        "ㄴ",
+        "ㄱ, ㄴ",
+        "ㄴ, ㄷ",
+        "ㄱ, ㄴ, ㄷ"
+      ],
+      "choiceCols": 3,
+      "answer": "⑤",
+      "source": "중화 반응 이온 수 그래프",
+      "solution": "처음 $2N$에서 $V$일 때 $0$이 되는 A는 $\\ce{H+}$, $V$ 이후 증가하는 B는 $\\ce{OH-}$이다(ㄱ 참).\n부피 $V$에서 완전 중화되므로 $25^\\circ\\text{C}$에서 $\\text{pH}=7$이다(ㄴ 참).\n$V$에 $\\ce{NaOH}$가 $2N$씩 들어 있으므로 $2V$를 넣으면 구경꾼 이온 $\\ce{Na+}$는 $4N$이 된다(ㄷ 참)."
+    },
+    {
+      "type": "frq",
+      "points": 7,
+      "stem": "질산 은($\\ce{AgNO3}$) 수용액에 구리($\\ce{Cu}$) 판을 담갔더니 구리 판 표면에 은백색 고체가 석출되고 수용액이 점차 푸른색으로 변하였다.",
+      "blocks": [
+        {
+          "type": "cond",
+          "title": "< 조 건 >",
+          "items": [
+            "○ 전자의 이동(산화·환원)을 포함하여 미시적 수준에서 서술할 것.",
+            "○ 수용액의 색깔 변화를 일으키는 이온의 화학식을 명시할 것."
+          ]
+        }
+      ],
+      "subQuestions": [
+        {
+          "label": "(1)",
+          "stem": "수용액이 푸른색으로 변하는 까닭을 <조건>에 맞게 서술하시오.",
+          "points": 4,
+          "partialCredit": true,
+          "answer": "구리($\\ce{Cu}$) 원자가 전자 $2$개를 잃고 산화되어 푸른색을 띠는 구리 이온($\\ce{Cu^2+}$)으로 수용액에 녹아 나오기 때문이다.",
+          "solution": "$\\ce{Cu -> Cu^2+ + 2e-}$ 반응으로 푸른색 $\\ce{Cu^2+}$가 생성된다.",
+          "rubric": "전자 이동/산화 언급(2점) + $\\ce{Cu^2+}$ 화학식 명시(2점)."
+        },
+        {
+          "label": "(2)",
+          "stem": "반응이 진행되는 동안 수용액 속 전체 양이온 수가 어떻게 변하는지 쓰고, 그 이유를 서술하시오.",
+          "points": 3,
+          "partialCredit": true,
+          "answer": "감소한다. $\\ce{Ag+}$ $2$개가 환원되어 석출될 때 $\\ce{Cu^2+}$ $1$개가 녹아 나오므로 전체 양이온 수가 줄어들기 때문이다.",
+          "solution": "$\\ce{Cu + 2Ag+ -> Cu^2+ + 2Ag}$에서 양이온 수 비가 $2 \\to 1$로 감소한다.",
+          "rubric": "감소 명시(1점) + $\\ce{Ag+}$ $2$개 감소당 $\\ce{Cu^2+}$ $1$개 생성 근거 제시(2점)."
+        }
+      ],
+      "source": "금속 반응성 서답형 핵심"
+    }
+  ]
 }
 };
 
 const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
-const STORAGE_KEY = "exam_generator_v1_1_json";
+const STORAGE_KEY = "exam_generator_v1_2_json";
 
 // ==================== 2. TEXT, UNDERLINE & MATH FORMATTERS ====================
 function escapeHtml(str) {
@@ -1341,6 +1803,7 @@ function formatRichText(raw) {
   let safe = escapeHtml(tokenized);
   safe = safe.replace(/\*\*([\s\S]*?)\*\*/g, "<strong>$1</strong>");
   safe = safe.replace(/__([\s\S]*?)__/g, "<u>$1</u>");
+  safe = safe.replace(/\[\[([^\]]+)\]\]/g, '<span class="blank-box">$1</span>');
   safe = safe.replace(/\r?\n/g, "<br>");
 
   return safe.replace(/@@TOK_(\d+)@@/g, (_, idx) => tokens[Number(idx)]);
@@ -1374,6 +1837,91 @@ function autoChoiceCols(choices) {
 }
 
 // ==================== 3. DOM ELEMENT BUILDERS ====================
+function renderTableHTML(tbl) {
+  if (!tbl || !Array.isArray(tbl.rows)) return "";
+  let out = `<div class="q-table-wrap">`;
+  if (tbl.title) {
+    out += `<div class="q-table-title">${formatRichText(tbl.title)}</div>`;
+  }
+  out += `<table class="q-table">`;
+  if (Array.isArray(tbl.headers) && tbl.headers.length > 0) {
+    out += `<tr>`;
+    tbl.headers.forEach((h, i) => {
+      const wStyle = Array.isArray(tbl.colWidths) && tbl.colWidths[i] ? ` style="width:${escapeHtml(tbl.colWidths[i])}"` : "";
+      out += `<th${wStyle}>${formatRichText(h)}</th>`;
+    });
+    out += `</tr>`;
+  }
+  tbl.rows.forEach(row => {
+    if (!Array.isArray(row)) return;
+    out += `<tr>`;
+    row.forEach((cell, i) => {
+      const isLeft = Array.isArray(tbl.align) && tbl.align[i] === "left";
+      out += `<td${isLeft ? ' class="left"' : ''}>${formatRichText(cell)}</td>`;
+    });
+    out += `</tr>`;
+  });
+  out += `</table></div>`;
+  return out;
+}
+
+function renderModularBlockHTML(blk, ptsBadgeHtml) {
+  if (!blk || !blk.type) return "";
+  if (blk.type === "box") {
+    let out = `<div class="sci-box">`;
+    if (blk.title) out += `<div class="sci-box-title">${formatRichText(blk.title)}</div>`;
+    if (Array.isArray(blk.lines)) {
+      blk.lines.forEach(l => { out += `<div class="sci-box-line">${formatRichText(l)}</div>`; });
+    } else if (blk.body) {
+      out += `<div class="sci-box-line">${formatRichText(blk.body)}</div>`;
+    }
+    out += `</div>`;
+    return out;
+  }
+  if (blk.type === "table") {
+    return renderTableHTML(blk);
+  }
+  if (blk.type === "svg") {
+    let out = `<div class="fig-wrap" style="flex-direction:column;">${blk.content || blk.svg || ""}`;
+    if (blk.caption) out += `<div class="fig-caption">${formatRichText(blk.caption)}</div>`;
+    out += `</div>`;
+    return out;
+  }
+  if (blk.type === "chat" && Array.isArray(blk.messages)) {
+    let out = `<div class="chat-box">`;
+    blk.messages.forEach(msg => {
+      const side = msg.side === "right" ? " right" : "";
+      out += `<div class="chat-row${side}"><span class="chat-sender">${escapeHtml(msg.sender || "")}</span><div class="chat-bubble">${formatRichText(msg.text || "")}</div></div>`;
+    });
+    out += `</div>`;
+    return out;
+  }
+  if (blk.type === "text") {
+    return `<div class="q-text" style="margin-top:4px;">${formatRichText(blk.content || blk.text || "")}${ptsBadgeHtml || ""}</div>`;
+  }
+  if (blk.type === "bogi" && Array.isArray(blk.items)) {
+    const bCols = blk.cols || blk.bogiCols || 1;
+    const title = blk.title || "< 보 기 >";
+    let out = `<div class="bogi-box"><span class="bogi-title">${escapeHtml(title)}</span><div class="bogi-items bcol-${bCols}">`;
+    blk.items.forEach(item => { out += `<div>${formatRichText(item)}</div>`; });
+    out += `</div></div>`;
+    return out;
+  }
+  if (blk.type === "cond" && Array.isArray(blk.items)) {
+    if (blk.title) {
+      let out = `<div class="bogi-box"><span class="bogi-title">${escapeHtml(blk.title)}</span><div class="bogi-items bcol-1">`;
+      blk.items.forEach(item => { out += `<div>${formatRichText(item)}</div>`; });
+      out += `</div></div>`;
+      return out;
+    }
+    let out = `<div class="cond-box">`;
+    blk.items.forEach(item => { out += `<div>${formatRichText(item)}</div>`; });
+    out += `</div>`;
+    return out;
+  }
+  return "";
+}
+
 function createQuestionElement(q, isMathMode) {
   const div = document.createElement("div");
   div.className = "q-block" + (q.type === "frq" ? " frq-block" : "");
@@ -1381,20 +1929,45 @@ function createQuestionElement(q, isMathMode) {
     div.style.flex = `${Number(q.flex)} 1 auto`;
   }
 
-  const ptsText = typeof q.points === "number"
-    ? (q.type === "frq" && q.partialCredit !== false ? `[${q.points}점, 부분점수 있음]` : `[${q.points}점]`)
-    : (q.points ? `[${q.points}]` : "");
+  const hasSubQs = Array.isArray(q.subQuestions) && q.subQuestions.length > 0;
+  const ptsVal = typeof q.points === "number"
+    ? q.points
+    : (hasSubQs ? Math.round(q.subQuestions.reduce((s, sq) => s + (typeof sq.points === "number" ? sq.points : 0), 0) * 100) / 100 : q.points);
 
+  const ptsText = typeof ptsVal === "number"
+    ? (q.type === "frq" && !hasSubQs && q.partialCredit !== false ? `[${ptsVal}점, 부분점수 있음]` : `[${ptsVal}점]`)
+    : (ptsVal ? `[${ptsVal}]` : "");
+  const ptsBadge = ptsText ? ` <span class="pts">${escapeHtml(ptsText)}</span>` : "";
+
+  // Determine where the points badge attaches:
+  // 1) If subQuestions exist -> attach total points to stem
+  // 2) Else if blocks contains a "text" block -> attach to the LAST "text" block
+  // 3) Else if afterBoxText exists -> attach to afterBoxText
+  // 4) Else -> attach to stem
+  let lastTextBlockIdx = -1;
+  if (!hasSubQs && Array.isArray(q.blocks)) {
+    q.blocks.forEach((b, idx) => { if (b && b.type === "text") lastTextBlockIdx = idx; });
+  }
   const hasAfter = Boolean(q.afterBoxText);
-  const stemPts = hasAfter ? "" : ` <span class="pts">${escapeHtml(ptsText)}</span>`;
-  const afterPts = hasAfter ? ` <span class="pts">${escapeHtml(ptsText)}</span>` : "";
+  const attachToStem = hasSubQs || (lastTextBlockIdx === -1 && !hasAfter);
+  const attachToAfter = !hasSubQs && lastTextBlockIdx === -1 && hasAfter;
 
-  let html = `<div class="q-text"><span class="q-num">${escapeHtml(q._label)}</span> ${formatRichText(q.stem)}${stemPts}</div>`;
+  let html = `<div class="q-text"><span class="q-num">${escapeHtml(q._label)}</span> ${formatRichText(q.stem)}${attachToStem ? ptsBadge : ""}</div>`;
 
+  // Render modular blocks (v1.2)
+  if (Array.isArray(q.blocks) && q.blocks.length > 0) {
+    q.blocks.forEach((blk, idx) => {
+      html += renderModularBlockHTML(blk, idx === lastTextBlockIdx ? ptsBadge : "");
+    });
+  }
+
+  // Backward-compatible legacy fields (svg, table, cond, afterBoxText, bogi)
   if (q.svg) {
     html += `<div class="fig-wrap">${q.svg}</div>`;
   }
-
+  if (q.table) {
+    html += renderTableHTML(q.table);
+  }
   if (Array.isArray(q.cond) && q.cond.length > 0) {
     html += `<div class="cond-box">`;
     q.cond.forEach(line => {
@@ -1402,11 +1975,9 @@ function createQuestionElement(q, isMathMode) {
     });
     html += `</div>`;
   }
-
   if (hasAfter) {
-    html += `<div class="q-text" style="margin-top:4px;">${formatRichText(q.afterBoxText)}${afterPts}</div>`;
+    html += `<div class="q-text" style="margin-top:4px;">${formatRichText(q.afterBoxText)}${attachToAfter ? ptsBadge : ""}</div>`;
   }
-
   if (Array.isArray(q.bogi) && q.bogi.length > 0) {
     const bCols = q.bogiCols || 1;
     html += `<div class="bogi-box"><span class="bogi-title">&lt; 보 기 &gt;</span><div class="bogi-items bcol-${bCols}">`;
@@ -1416,7 +1987,37 @@ function createQuestionElement(q, isMathMode) {
     html += `</div></div>`;
   }
 
-  if (q.type === "mc" && Array.isArray(q.choices) && q.choices.length > 0) {
+  // Optional question footnote (* 해빙: ...)
+  if (q.footnote) {
+    const fns = Array.isArray(q.footnote) ? q.footnote : [q.footnote];
+    html += `<div class="q-footnote">${fns.map(f => formatRichText(f)).join("<br>")}</div>`;
+  }
+
+  // Free-response sub-questions ((1), (2), (3))
+  if (hasSubQs) {
+    html += `<div class="sub-q-list">`;
+    q.subQuestions.forEach((sq, idx) => {
+      const sqLabel = sq.label || `(${idx + 1})`;
+      const sqPts = typeof sq.points === "number"
+        ? (sq.partialCredit !== false ? `[${sq.points}점, 부분점수 있음]` : `[${sq.points}점]`)
+        : (sq.points ? `[${sq.points}]` : "");
+      html += `<div class="sub-q-item"><span class="sub-q-label">${escapeHtml(sqLabel)}</span>${formatRichText(sq.stem)}${sqPts ? ` <span class="pts">${escapeHtml(sqPts)}</span>` : ""}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Multiple-choice: Table choices (v1.2) OR standard choices
+  if (q.type === "mc" && q.choiceTable && Array.isArray(q.choiceTable.rows)) {
+    html += `<table class="choice-table">`;
+    if (Array.isArray(q.choiceTable.headers) && q.choiceTable.headers.length > 0) {
+      html += `<tr><th style="width:24px;"></th>` + q.choiceTable.headers.map(h => `<th>${formatRichText(h)}</th>`).join("") + `</tr>`;
+    }
+    q.choiceTable.rows.forEach((row, idx) => {
+      if (!Array.isArray(row)) return;
+      html += `<tr><td class="c-idx">${CIRCLED[idx] || (idx + 1) + ")"}</td>` + row.map(c => `<td>${formatRichText(c)}</td>`).join("") + `</tr>`;
+    });
+    html += `</table>`;
+  } else if (q.type === "mc" && Array.isArray(q.choices) && q.choices.length > 0) {
     const cols = q.choiceCols || autoChoiceCols(q.choices);
     html += `<div class="choices col-${cols}">`;
     q.choices.forEach((choice, idx) => {
@@ -1475,12 +2076,13 @@ function renderExam(data) {
     frqNotice: "아래부터는 서답형 문항입니다. 지시 내용을 잘 읽고 풀이과정과 답을 정확히 작성하기 바랍니다."
   }, data.meta || {});
 
-  // Determine layout mode (override dropdown > meta.layoutMode > auto-detect passage)
+  // Determine layout mode (override dropdown > meta.layoutMode > auto-detect passage/science)
   const overrideMode = document.getElementById("layoutOverride").value;
   const hasPassages = rawItems.some(it => it && it.type === "passage");
+  const hasScienceBlocks = rawItems.some(it => it && (it.blocks || it.table || it.choiceTable || it.subQuestions));
   let resolvedMode = overrideMode !== "auto" ? overrideMode : (meta.layoutMode || "auto");
   if (resolvedMode === "auto") {
-    resolvedMode = hasPassages ? "reading" : "math";
+    resolvedMode = hasPassages ? "reading" : (hasScienceBlocks ? "science" : "math");
   }
   const isMathMode = resolvedMode === "math";
 
@@ -1534,8 +2136,15 @@ function renderExam(data) {
     }
   });
 
-  // Score summary
-  const sumPts = list => Math.round(list.reduce((acc, q) => acc + (typeof q.points === "number" ? q.points : 0), 0) * 100) / 100;
+  // Score summary (supports parent points or sum of subQuestions points)
+  const getQPts = q => {
+    if (typeof q.points === "number") return q.points;
+    if (Array.isArray(q.subQuestions)) {
+      return q.subQuestions.reduce((s, sq) => s + (typeof sq.points === "number" ? sq.points : 0), 0);
+    }
+    return 0;
+  };
+  const sumPts = list => Math.round(list.reduce((acc, q) => acc + getQPts(q), 0) * 100) / 100;
   const mcPts = sumPts(mcList);
   const frqPts = sumPts(frqList);
   const totalPts = Math.round((mcPts + frqPts) * 100) / 100;
@@ -1572,37 +2181,49 @@ function renderExam(data) {
   const firstHdrEl = document.getElementById("sbFirstHeader");
   const subHdrEl = document.getElementById("sbSubHeader");
   const footerEl = document.getElementById("sbFooter");
-  const firstHdrH = firstHdrEl.offsetHeight + (parseFloat(getComputedStyle(firstHdrEl).marginBottom) || 0);
-  const subHdrH = subHdrEl.offsetHeight + (parseFloat(getComputedStyle(subHdrEl).marginBottom) || 0);
-  const footerH = footerEl.offsetHeight + 3;
+  const firstHdrH = firstHdrEl.getBoundingClientRect().height + (parseFloat(getComputedStyle(firstHdrEl).marginBottom) || 0);
+  const subHdrH = subHdrEl.getBoundingClientRect().height + (parseFloat(getComputedStyle(subHdrEl).marginBottom) || 0);
+  const footerH = footerEl.getBoundingClientRect().height;
 
-  const SAFETY_PX = 3;
-  const maxColHFirstPage = Math.max(200, innerSheetH - firstHdrH - footerH - SAFETY_PX);
-  const maxColHOtherPage = Math.max(200, innerSheetH - subHdrH - footerH - SAFETY_PX);
+  // Account for .exam-grid margin-bottom (3mm ≈ 11.34px) + print-engine kerning safety buffer (12px)
+  const GRID_MB_PX = 12;
+  const SAFETY_PX = 12;
+  const maxColHFirstPage = Math.max(200, Math.floor(innerSheetH - firstHdrH - footerH - GRID_MB_PX - SAFETY_PX));
+  const maxColHOtherPage = Math.max(200, Math.floor(innerSheetH - subHdrH - footerH - GRID_MB_PX - SAFETY_PX));
 
-  // Measure helper: returns { total, noBottom } so the last item in a column isn't penalized for its trailing margin-bottom
-  function measureBox(el) {
-    sbCol.innerHTML = "";
-    sbCol.appendChild(el);
-    renderKaTeX(el);
-    const st = getComputedStyle(el);
-    const mt = parseFloat(st.marginTop) || 0;
-    const mb = parseFloat(st.marginBottom) || 0;
-    return {
-      total: el.offsetHeight + mt + mb,
-      noBottom: el.offsetHeight + mt,
-      mb: mb
-    };
+  // Pre-render KaTeX once on a node before measuring
+  function prepareNode(el) {
+    if (!el._katexDone) {
+      sbCol.appendChild(el);
+      renderKaTeX(el);
+      sbCol.removeChild(el);
+      el._katexDone = true;
+    }
+    return el;
   }
-  function measureEl(el) {
-    return measureBox(el).total;
+
+  // TRUE cumulative DOM height measurement: measures the exact rendered bottom of all nodes stacked together in sbCol
+  function measureColumnHeight(nodes) {
+    sbCol.innerHTML = "";
+    if (!nodes || nodes.length === 0) return 0;
+    nodes.forEach(n => {
+      sbCol.appendChild(n);
+      if (!n._katexDone) {
+        renderKaTeX(n);
+        n._katexDone = true;
+      }
+    });
+    const colTop = sbCol.getBoundingClientRect().top;
+    const lastNode = nodes[nodes.length - 1];
+    const lastRect = lastNode.getBoundingClientRect();
+    // Exact visual height from top of column to bottom of last element (excluding :last-child margin-bottom)
+    return Math.ceil(lastRect.bottom - colTop);
   }
 
   // Paginate stream into pages: [{ cols: [ [nodes...], [nodes...] ], usedH: [0, 0] }]
   const pages = [];
   let pageIdx = 0;
   let colIdx = 0;
-  let curY = 0;
 
   function ensurePage(pIdx) {
     while (pages.length <= pIdx) {
@@ -1612,15 +2233,16 @@ function renderExam(data) {
   function getMaxH(pIdx) {
     return pIdx === 0 ? maxColHFirstPage : maxColHOtherPage;
   }
+  function currentNodes() {
+    return pages[pageIdx].cols[colIdx];
+  }
   function advanceColumn() {
-    pages[pageIdx].usedH[colIdx] = curY;
+    pages[pageIdx].usedH[colIdx] = measureColumnHeight(currentNodes());
     if (colIdx === 0) {
       colIdx = 1;
-      curY = 0;
     } else {
       pageIdx++;
       colIdx = 0;
-      curY = 0;
       ensurePage(pageIdx);
     }
   }
@@ -1640,15 +2262,13 @@ function renderExam(data) {
       const noticeEl = document.createElement("div");
       noticeEl.className = "notice-bar";
       noticeEl.textContent = meta.frqNotice;
-      const nm = measureBox(noticeEl);
-      // Look ahead at the first FRQ question height so notice never sits orphaned at column bottom
+      // Look ahead with the first FRQ question so notice never sits orphaned at column bottom
       const firstFrqEl = createQuestionElement(it, isMathMode);
-      const firstFrqBox = measureBox(firstFrqEl);
-      if (curY > 0 && curY + nm.total + firstFrqBox.noBottom > getMaxH(pageIdx)) {
+      const testH = measureColumnHeight([...currentNodes(), noticeEl, firstFrqEl]);
+      if (currentNodes().length > 0 && testH > getMaxH(pageIdx)) {
         advanceColumn();
       }
-      pages[pageIdx].cols[colIdx].push(noticeEl);
-      curY += nm.total;
+      currentNodes().push(noticeEl);
     }
 
     if (it.type === "passage") {
@@ -1661,16 +2281,15 @@ function renderExam(data) {
       const safeParas = paras.length > 0 ? paras : [""];
 
       const fullPassageEl = createPassageChunkElement(it, safeParas, false);
-      const pm = measureBox(fullPassageEl);
+      const testWithFull = measureColumnHeight([...currentNodes(), fullPassageEl]);
+      const fullAloneH = measureColumnHeight([fullPassageEl]);
       const maxH = getMaxH(pageIdx);
 
-      if (curY + pm.noBottom <= maxH) {
-        pages[pageIdx].cols[colIdx].push(fullPassageEl);
-        curY += pm.total;
-      } else if (curY > 0 && pm.noBottom <= maxColHOtherPage) {
+      if (testWithFull <= maxH) {
+        currentNodes().push(fullPassageEl);
+      } else if (currentNodes().length > 0 && fullAloneH <= maxColHOtherPage) {
         advanceColumn();
-        pages[pageIdx].cols[colIdx].push(fullPassageEl);
-        curY += pm.total;
+        currentNodes().push(fullPassageEl);
       } else {
         // Ultra-long passage taller than an entire column -> split cleanly by paragraphs
         let startIdx = 0;
@@ -1680,8 +2299,8 @@ function renderExam(data) {
           let bestEnd = startIdx;
           for (let end = startIdx + 1; end <= safeParas.length; end++) {
             const testEl = createPassageChunkElement(it, safeParas.slice(startIdx, end), isCont);
-            const tm = measureBox(testEl);
-            if (curY + tm.noBottom <= curMax) {
+            const th = measureColumnHeight([...currentNodes(), testEl]);
+            if (th <= curMax) {
               bestEnd = end;
             } else {
               break;
@@ -1689,7 +2308,7 @@ function renderExam(data) {
           }
 
           if (bestEnd === startIdx) {
-            if (curY > 0) {
+            if (currentNodes().length > 0) {
               advanceColumn();
               continue;
             } else {
@@ -1698,9 +2317,8 @@ function renderExam(data) {
           }
 
           const chunkEl = createPassageChunkElement(it, safeParas.slice(startIdx, bestEnd), isCont);
-          const cm = measureBox(chunkEl);
-          pages[pageIdx].cols[colIdx].push(chunkEl);
-          curY += cm.total;
+          prepareNode(chunkEl);
+          currentNodes().push(chunkEl);
           startIdx = bestEnd;
           isCont = true;
 
@@ -1716,44 +2334,67 @@ function renderExam(data) {
     } else {
       // Atomic Question (mc or frq) — NEVER splits mid-question across columns!
       let qEl = createQuestionElement(it, isMathMode);
-      let qm = measureBox(qEl);
       let maxH = getMaxH(pageIdx);
+      const testH = measureColumnHeight([...currentNodes(), qEl]);
 
-      if (curY > 0 && curY + qm.noBottom > maxH) {
+      if (currentNodes().length > 0 && testH > maxH) {
         advanceColumn();
         maxH = getMaxH(pageIdx);
       }
 
-      if (qm.noBottom > maxH) {
+      if (measureColumnHeight([qEl]) > maxH) {
         qEl.classList.add("compact-fit");
-        qm = measureBox(qEl);
+        measureColumnHeight([qEl]);
       }
 
-      pages[pageIdx].cols[colIdx].push(qEl);
-      curY += qm.total;
+      currentNodes().push(qEl);
     }
   }
-  pages[pageIdx].usedH[colIdx] = curY;
 
-  // Reading mode slack balancing: gently distribute leftover column space (capped at +11mm per gap)
-  // so filled columns don't bunch tightly at the top while leaving an awkward gap above the footer
+  // Optional end-of-exam verification notice (※ 확인 사항)
+  if (meta.endNotice) {
+    const noticeLines = Array.isArray(meta.endNotice) ? meta.endNotice : [meta.endNotice];
+    const endEl = document.createElement("div");
+    endEl.className = "end-notice-box";
+    endEl.innerHTML = `<div class="end-notice-title">※ 확인 사항</div>` +
+      noticeLines.map(l => `<div>○ ${formatRichText(l)}</div>`).join("");
+    if (currentNodes().length > 0 && measureColumnHeight([...currentNodes(), endEl]) > getMaxH(pageIdx)) {
+      advanceColumn();
+    }
+    currentNodes().push(endEl);
+  }
+  pages[pageIdx].usedH[colIdx] = measureColumnHeight(currentNodes());
+
+  // Reading / Science mode slack balancing using TRUE measured column height
+  // Guarantees at least 6px extra cushion and NEVER pushes any item into the footer
   if (!isMathMode) {
-    const MAX_EXTRA_GAP_PX = 42; // ~11mm cap so sparse trailing pages never look stretched
+    const MAX_EXTRA_GAP_PX = 36; // ~9.5mm cap so sparse columns never look stretched
     pages.forEach((pg, pIdx) => {
       const colCap = getMaxH(pIdx);
       [0, 1].forEach(cIdx => {
         const nodes = pg.cols[cIdx];
         if (nodes.length < 2) return;
-        // Do not stretch the very last column of the entire exam
+        // Skip the very last column of the exam or columns containing endNotice (which uses margin-top:auto)
         const isLastCol = (pIdx === pages.length - 1) && (cIdx === 1 || pg.cols[1].length === 0);
-        if (isLastCol) return;
-        const slack = colCap - pg.usedH[cIdx];
+        if (isLastCol || nodes.some(n => n.classList.contains("end-notice-box"))) return;
+
+        const actualUsed = measureColumnHeight(nodes);
+        const slack = colCap - actualUsed - 6;
         if (slack > 14) {
           const extraPerGap = Math.min(MAX_EXTRA_GAP_PX, Math.floor(slack / (nodes.length - 1)));
           if (extraPerGap >= 4) {
+            // Read each node's real computed margin-bottom first before adding extraPerGap
+            sbCol.innerHTML = "";
+            nodes.forEach(n => sbCol.appendChild(n));
+            const baseMbs = nodes.map(n => parseFloat(getComputedStyle(n).marginBottom) || 0);
             for (let k = 0; k < nodes.length - 1; k++) {
-              const baseMb = nodes[k].classList.contains("notice-bar") ? 14 : 17;
-              nodes[k].style.marginBottom = (baseMb + extraPerGap) + "px";
+              nodes[k].style.marginBottom = (baseMbs[k] + extraPerGap) + "px";
+            }
+            // Safety rollback if rounding pushed height over cap
+            if (measureColumnHeight(nodes) > colCap) {
+              for (let k = 0; k < nodes.length - 1; k++) {
+                nodes[k].style.marginBottom = "";
+              }
             }
           }
         }
@@ -1814,7 +2455,7 @@ function renderExam(data) {
 
   // ==================== 6. HEIGHT-MEASURED SOLUTION SHEETS ====================
   const allSolutions = [...mcList, ...frqList];
-  const hasAnySolution = allSolutions.some(q => q.answer || q.solution);
+  const hasAnySolution = allSolutions.some(q => q.answer || q.solution || (Array.isArray(q.subQuestions) && q.subQuestions.some(sq => sq.answer || sq.solution)));
 
   if (hasAnySolution) {
     // 1) MC Answer Table ONLY (auto-wraps cleanly in chunks of 15 if > 20 MC items)
@@ -1837,7 +2478,15 @@ function renderExam(data) {
       frqTableHtml += `<div class="ans-sec-label">■ 서답형 예시 답안</div>`;
       frqTableHtml += `<table class="frq-ans-table">`;
       frqList.forEach(q => {
-        frqTableHtml += `<tr><th>${escapeHtml(q._label)}</th><td>${formatRichText(q.answer || "-")}</td></tr>`;
+        if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
+          const subAnsHtml = q.subQuestions.map((sq, idx) => {
+            const lbl = sq.label || `(${idx + 1})`;
+            return `<div><strong>${escapeHtml(lbl)}</strong> ${formatRichText(sq.answer || "-")}</div>`;
+          }).join("");
+          frqTableHtml += `<tr><th>${escapeHtml(q._label)}</th><td>${subAnsHtml}</td></tr>`;
+        } else {
+          frqTableHtml += `<tr><th>${escapeHtml(q._label)}</th><td>${formatRichText(q.answer || "-")}</td></tr>`;
+        }
       });
       frqTableHtml += `</table>`;
     }
@@ -1918,17 +2567,34 @@ function renderExam(data) {
         const itemEl = document.createElement("div");
         itemEl.className = "sol-item sol-frq";
         const srcTag = q.source ? `<span class="tag-src">[${escapeHtml(q.source)}]</span>` : "";
-        const ansBlock = q.answer
-          ? `<div class="sol-frq-ans"><strong>예시 답안</strong>${formatRichText(q.answer)}</div>`
-          : "";
-        const rubricHtml = q.rubric
-          ? `<div class="rubric-box"><strong>[감점 방지 / 채점 기준]</strong> ${formatRichText(q.rubric)}</div>`
-          : "";
-        itemEl.innerHTML = `
-          <div class="sol-title">${escapeHtml(q._label)} ${srcTag}</div>
-          ${ansBlock}
-          <div>${formatRichText(q.solution || "")}</div>
-          ${rubricHtml}`;
+        if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
+          let inner = `<div class="sol-title">${escapeHtml(q._label)} ${srcTag}</div>`;
+          q.subQuestions.forEach((sq, idx) => {
+            const lbl = sq.label || `(${idx + 1})`;
+            if (sq.answer) {
+              inner += `<div class="sol-frq-ans"><strong>${escapeHtml(lbl)} 예시 답안</strong>${formatRichText(sq.answer)}</div>`;
+            }
+            if (sq.solution) {
+              inner += `<div>${formatRichText(sq.solution)}</div>`;
+            }
+            if (sq.rubric) {
+              inner += `<div class="rubric-box"><strong>[${escapeHtml(lbl)} 채점 기준]</strong> ${formatRichText(sq.rubric)}</div>`;
+            }
+          });
+          itemEl.innerHTML = inner;
+        } else {
+          const ansBlock = q.answer
+            ? `<div class="sol-frq-ans"><strong>예시 답안</strong>${formatRichText(q.answer)}</div>`
+            : "";
+          const rubricHtml = q.rubric
+            ? `<div class="rubric-box"><strong>[감점 방지 / 채점 기준]</strong> ${formatRichText(q.rubric)}</div>`
+            : "";
+          itemEl.innerHTML = `
+            <div class="sol-title">${escapeHtml(q._label)} ${srcTag}</div>
+            ${ansBlock}
+            <div>${formatRichText(q.solution || "")}</div>
+            ${rubricHtml}`;
+        }
         pushSolNode(itemEl);
       });
     }
@@ -2033,7 +2699,10 @@ function downloadJSON() {
 }
 
 function copyPromptTemplate() {
-  const promptText = `아래 시험지 생성기 v1.1 JSON 스키마로 출제해줘. 수식은 LaTeX($...$, $$...$$)를 쓰고 JSON 내 백슬래시는 반드시 \\\\로 이스케이프해줘. 지문이 필요한 과목(국어·영어·사회·한국사)은 "type": "passage" 블록을 문항 앞에 넣어줘.
+  const promptText = `아래 시험지 생성기 v1.2 JSON 스키마로 출제해줘.
+- 수식은 LaTeX($...$, $$...$$), 화학식은 KaTeX mhchem($\\ce{2CuO + C -> 2Cu + CO2}$) 사용 (JSON 백슬래시는 반드시 \\\\로 이스케이프)
+- 인라인 빈칸 네모 박스는 [[㉠]], 밑줄은 <u>강조</u>, 굵게는 **강조** 사용
+- 국어·영어 지문은 "type": "passage", 과학 실험/표/대화/소문항은 "blocks", "table", "choiceTable", "subQuestions" 사용
 
 {
   "meta": {
@@ -2042,40 +2711,37 @@ function copyPromptTemplate() {
     "subjectTitle": "1학년   과목명",
     "subHeader": "[ 과 목 명 ]",
     "timeLimit": "50분",
-    "schoolName": "학교명",
+    "schoolName": "경북대학교사범대학부설고등학교",
     "footerLeft": "( 과목명 )   ( 1 )학년   ( 2 )학기   기말대비",
-    "layoutMode": "auto"
+    "layoutMode": "auto",
+    "endNotice": ["답안지의 해당란에 필요한 내용을 정확히 기입(표기)하였는지 확인하시오."]
   },
   "questions": [
     {
-      "type": "passage",
-      "instruction": "다음 글을 읽고 물음에 답하시오.",
-      "title": "작품명 또는 출처 (선택)",
-      "layout": "flow",
-      "body": "지문 본문. 문단 구분은 \\n 사용, 밑줄은 <u>강조</u> 또는 __강조__ 사용"
-    },
-    {
       "type": "mc",
-      "points": 3.5,
-      "stem": "문제 본문",
-      "cond": ["(가) 조건1", "(나) 조건2"],
-      "bogi": ["ㄱ. 보기1", "ㄴ. 보기2", "ㄷ. 보기3"],
-      "bogiCols": 1,
-      "choices": ["선지1", "선지2", "선지3", "선지4", "선지5"],
-      "choiceCols": 1,
+      "points": 3.4,
+      "stem": "다음은 실험 과정과 결과이다.",
+      "blocks": [
+        { "type": "box", "title": "[실험 과정]", "lines": ["(가) ...", "(나) ..."] },
+        { "type": "table", "title": "[실험 결과]", "headers": ["구분", "결과"], "rows": [["A", "[[㉠]]"]] },
+        { "type": "text", "content": "이에 대한 설명으로 옳은 것만을 <보기>에서 있는 대로 고른 것은?" },
+        { "type": "bogi", "items": ["ㄱ. ...", "ㄴ. ...", "ㄷ. ..."] }
+      ],
+      "choices": ["ㄱ", "ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄷ"],
+      "choiceCols": 3,
       "answer": "③",
-      "source": "출제 출처",
+      "source": "단원명",
       "solution": "해설 내용"
     },
     {
       "type": "frq",
-      "points": 8,
-      "partialCredit": true,
-      "stem": "서답형 문제 본문",
-      "answer": "모범 답안",
-      "source": "서술형 핵심",
-      "solution": "상세 풀이",
-      "rubric": "채점 기준 및 감점 포인트"
+      "points": 7,
+      "stem": "공통 발문",
+      "subQuestions": [
+        { "label": "(1)", "stem": "소문항 1", "points": 3, "partialCredit": true, "answer": "답1", "solution": "풀이1", "rubric": "채점기준1" },
+        { "label": "(2)", "stem": "소문항 2", "points": 4, "partialCredit": true, "answer": "답2", "solution": "풀이2", "rubric": "채점기준2" }
+      ],
+      "source": "서술형 핵심"
     }
   ]
 }`;
@@ -2084,7 +2750,7 @@ function copyPromptTemplate() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(promptText).then(() => {
       statusEl.className = "status-ok";
-      statusEl.textContent = "✓ v1.1 AI 요청양식이 클립보드에 복사되었습니다!";
+      statusEl.textContent = "✓ v1.2 AI 요청양식이 클립보드에 복사되었습니다!";
     }).catch(() => fallbackCopy(promptText));
   } else {
     fallbackCopy(promptText);
@@ -2100,7 +2766,7 @@ function fallbackCopy(text) {
   document.body.removeChild(ta);
   const statusEl = document.getElementById("statusMsg");
   statusEl.className = "status-ok";
-  statusEl.textContent = "✓ v1.1 AI 요청양식 복사 완료!";
+  statusEl.textContent = "✓ v1.2 AI 요청양식 복사 완료!";
 }
 
 function updateZoom(val) {
@@ -2154,10 +2820,10 @@ window.addEventListener("load", () => {
       renderExam(JSON.parse(saved));
       document.getElementById("statusMsg").textContent = "✓ 저장된 작업 복원 완료";
     } catch (_) {
-      loadSample("math");
+      loadSample("science");
     }
   } else {
-    loadSample("math");
+    loadSample("science");
   }
 
   if (document.fonts && document.fonts.ready) {
@@ -2170,5 +2836,4 @@ window.addEventListener("load", () => {
 });
 </script>
 </body>
-</html>
-
+  </html>
