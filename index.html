@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>시험지 생성기 v1.2.2 — 수학 · 국어 · 과학 통합판 (바닥글 겹침 방지)</title>
+<title>시험지 생성기 v1.2.3 — 지문 어절 분할 · 여백 최적화 통합판</title>
 
 <!-- Google Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -391,6 +391,9 @@
   .passage-box.cont {
     border-top: 0.8pt dashed #666;
   }
+  .passage-box.has-cont {
+    border-bottom: 0.8pt dashed #666;
+  }
   .passage-title {
     font-weight: 700;
     font-size: 8.8pt;
@@ -401,8 +404,14 @@
     border-bottom: 0.45pt solid #cbd5e1;
   }
   .passage-para {
-    margin: 0 0 4.5px 0;
+    margin: 0 0 4px 0;
     text-indent: 0.8em;
+  }
+  .passage-para.no-indent {
+    text-indent: 0;
+  }
+  .passage-para.split-end {
+    text-align-last: justify;
   }
   .passage-para:last-child {
     margin-bottom: 0;
@@ -948,7 +957,7 @@
     <div class="sb-header">
       <div class="sb-title">
         <span>시험지 생성기</span>
-        <span class="mk-badge">v1.2.2</span>
+        <span class="mk-badge">v1.2.3</span>
       </div>
       <span style="font-size:11px; color:#94a3b8;">수학 · 국어 · 과학</span>
     </div>
@@ -2033,7 +2042,96 @@ function createQuestionElement(q, isMathMode) {
   return div;
 }
 
-function createPassageChunkElement(p, paragraphs, isContinuation) {
+// Tokenizes a rich-text paragraph into word units while tracking <u>, __, **, $...$, [[...]]
+function tokenizeRichParagraph(str) {
+  const re = /(\$\$[\s\S]*?\$\$|\$(?:\\.|[^$\\])+\$|\[\[[^\]]+\]\]|<\/?u>|\*\*|__|\s+)/gi;
+  const words = [];
+  let curWord = [];
+  let uOpen = false;
+  let bOpen = false;
+  let lastIdx = 0;
+
+  function flushWord() {
+    if (curWord.length > 0) {
+      words.push(curWord);
+      curWord = [];
+    }
+  }
+
+  let m;
+  while ((m = re.exec(str)) !== null) {
+    if (m.index > lastIdx) {
+      curWord.push({ text: str.slice(lastIdx, m.index), u: uOpen, b: bOpen, raw: false });
+    }
+    const tok = m[0];
+    const low = tok.toLowerCase();
+    if (low === "<u>") {
+      uOpen = true;
+    } else if (low === "</u>") {
+      uOpen = false;
+    } else if (tok === "__") {
+      uOpen = !uOpen;
+    } else if (tok === "**") {
+      bOpen = !bOpen;
+    } else if (/^\s+$/.test(tok)) {
+      flushWord();
+    } else {
+      // Math ($...$, $$...$$) or inline blank box ([[...]]) — indivisible atomic token
+      curWord.push({ text: tok, u: uOpen, b: bOpen, raw: true });
+    }
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < str.length) {
+    curWord.push({ text: str.slice(lastIdx), u: uOpen, b: bOpen, raw: false });
+  }
+  flushWord();
+  return words;
+}
+
+// Reassembles a slice [start, end) of rich word tokens with balanced <u> and ** tags
+function joinRichWords(words, start, end) {
+  const segs = [];
+  for (let i = start; i < end; i++) {
+    const w = words[i];
+    if (i > start) {
+      const prevSeg = segs[segs.length - 1];
+      const nextSeg = w[0];
+      segs.push({
+        text: " ",
+        u: Boolean(prevSeg && nextSeg && prevSeg.u && nextSeg.u),
+        b: Boolean(prevSeg && nextSeg && prevSeg.b && nextSeg.b),
+        raw: false
+      });
+    }
+    for (let j = 0; j < w.length; j++) {
+      segs.push(w[j]);
+    }
+  }
+
+  let out = "";
+  let curU = false;
+  let curB = false;
+
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (s.raw) {
+      if (curB) { out += "**"; curB = false; }
+      if (curU) { out += "</u>"; curU = false; }
+      out += s.text;
+      continue;
+    }
+    if (curB && !s.b) { out += "**"; curB = false; }
+    if (curU && !s.u) { out += "</u>"; curU = false; }
+    if (!curU && s.u) { out += "<u>"; curU = true; }
+    if (!curB && s.b) { out += "**"; curB = true; }
+    out += s.text;
+  }
+  if (curB) out += "**";
+  if (curU) out += "</u>";
+  return out;
+}
+
+function createPassageChunkElement(p, pieces, isContinuation, hasMore) {
   const wrap = document.createElement("div");
   wrap.className = "passage-block";
 
@@ -2044,12 +2142,15 @@ function createPassageChunkElement(p, paragraphs, isContinuation) {
     html += `<div class="passage-inst">${rangeHtml}${formatRichText(inst)}</div>`;
   }
 
-  html += `<div class="passage-box${isContinuation ? " cont" : ""}">`;
+  const boxCls = "passage-box" + (isContinuation ? " cont" : "") + (hasMore ? " has-cont" : "");
+  html += `<div class="${boxCls}">`;
   if (!isContinuation && p.title) {
     html += `<div class="passage-title">${formatRichText(p.title)}</div>`;
   }
-  paragraphs.forEach(para => {
-    html += `<p class="passage-para">${formatRichText(para)}</p>`;
+  pieces.forEach(item => {
+    const obj = typeof item === "string" ? { text: item, noIndent: false, justifyLast: false } : item;
+    const pCls = "passage-para" + (obj.noIndent ? " no-indent" : "") + (obj.justifyLast ? " split-end" : "");
+    html += `<p class="${pCls}">${formatRichText(obj.text)}</p>`;
   });
   html += `</div>`;
 
@@ -2279,51 +2380,128 @@ function renderExam(data) {
       const rawBody = String(it.body || "").trim();
       const paras = rawBody.split(/\r?\n+/).map(s => s.trim()).filter(Boolean);
       const safeParas = paras.length > 0 ? paras : [""];
+      const queue = safeParas.map(txt => ({ text: txt, noIndent: false, justifyLast: false }));
 
-      const fullPassageEl = createPassageChunkElement(it, safeParas, false);
+      const fullPassageEl = createPassageChunkElement(it, queue, false, false);
       const testWithFull = measureColumnHeight([...currentNodes(), fullPassageEl]);
       const fullAloneH = measureColumnHeight([fullPassageEl]);
       const maxH = getMaxH(pageIdx);
 
       if (testWithFull <= maxH) {
+        // Entire passage fits in current column
         currentNodes().push(fullPassageEl);
-      } else if (currentNodes().length > 0 && fullAloneH <= maxColHOtherPage) {
+      } else if ((it.keepTogether || it.layout === "split") && currentNodes().length > 0 && fullAloneH <= maxColHOtherPage) {
+        // Explicitly requested keepTogether or split layout -> move whole passage to next column
         advanceColumn();
         currentNodes().push(fullPassageEl);
       } else {
-        // Ultra-long passage taller than an entire column -> split cleanly by paragraphs
-        let startIdx = 0;
+        // Flow-split passage cleanly across columns (paragraph + word-level binary search)
+        // Only defer to next column if leftover space is too cramped (< 105px ≈ 28mm) for header + text
+        const usedNow = measureColumnHeight(currentNodes());
+        if (currentNodes().length > 0 && (maxH - usedNow) < 105) {
+          advanceColumn();
+        }
+
         let isCont = false;
-        while (startIdx < safeParas.length) {
+        let guard = 0;
+        while (queue.length > 0 && guard < 80) {
+          guard++;
           const curMax = getMaxH(pageIdx);
-          let bestEnd = startIdx;
-          for (let end = startIdx + 1; end <= safeParas.length; end++) {
-            const testEl = createPassageChunkElement(it, safeParas.slice(startIdx, end), isCont);
-            const th = measureColumnHeight([...currentNodes(), testEl]);
-            if (th <= curMax) {
-              bestEnd = end;
+
+          // 1) Find maximum count of whole paragraphs that fit
+          let wholeCount = 0;
+          for (let k = 1; k <= queue.length; k++) {
+            const testEl = createPassageChunkElement(it, queue.slice(0, k), isCont, k < queue.length);
+            if (measureColumnHeight([...currentNodes(), testEl]) <= curMax) {
+              wholeCount = k;
             } else {
               break;
             }
           }
 
-          if (bestEnd === startIdx) {
-            if (currentNodes().length > 0) {
+          // All remaining paragraphs fit!
+          if (wholeCount === queue.length) {
+            const finalEl = createPassageChunkElement(it, queue.slice(0), isCont, false);
+            prepareNode(finalEl);
+            currentNodes().push(finalEl);
+            queue.length = 0;
+            break;
+          }
+
+          // 2) Try word-level binary search split on the overflowing paragraph queue[wholeCount]
+          const overflowPara = queue[wholeCount];
+          const words = tokenizeRichParagraph(overflowPara.text);
+          let didWordSplit = false;
+
+          if (words.length >= 6) {
+            let lo = 1;
+            let hi = words.length - 1;
+            let bestW = 0;
+            while (lo <= hi) {
+              const mid = (lo + hi) >> 1;
+              const prefixPiece = {
+                text: joinRichWords(words, 0, mid),
+                noIndent: overflowPara.noIndent,
+                justifyLast: true
+              };
+              const testPieces = [...queue.slice(0, wholeCount), prefixPiece];
+              const testEl = createPassageChunkElement(it, testPieces, isCont, true);
+              if (measureColumnHeight([...currentNodes(), testEl]) <= curMax) {
+                bestW = mid;
+                lo = mid + 1;
+              } else {
+                hi = mid - 1;
+              }
+            }
+
+            const mustSplit = (wholeCount === 0 && currentNodes().length === 0);
+            const minHead = mustSplit ? 1 : 4;
+            const minTail = mustSplit ? 1 : 3;
+
+            if (bestW >= minHead && (words.length - bestW) >= minTail) {
+              const headPiece = {
+                text: joinRichWords(words, 0, bestW),
+                noIndent: overflowPara.noIndent,
+                justifyLast: true
+              };
+              const tailPiece = {
+                text: joinRichWords(words, bestW, words.length),
+                noIndent: true,
+                justifyLast: false
+              };
+              const chunkPieces = [...queue.slice(0, wholeCount), headPiece];
+              const chunkEl = createPassageChunkElement(it, chunkPieces, isCont, true);
+              prepareNode(chunkEl);
+              currentNodes().push(chunkEl);
+
+              queue.splice(0, wholeCount + 1, tailPiece);
+              isCont = true;
+              didWordSplit = true;
               advanceColumn();
-              continue;
-            } else {
-              bestEnd = startIdx + 1;
             }
           }
 
-          const chunkEl = createPassageChunkElement(it, safeParas.slice(startIdx, bestEnd), isCont);
-          prepareNode(chunkEl);
-          currentNodes().push(chunkEl);
-          startIdx = bestEnd;
-          isCont = true;
+          if (didWordSplit) continue;
 
-          if (startIdx < safeParas.length) {
+          // 3) Fallback to whole-paragraph boundary if word split wasn't viable
+          if (wholeCount > 0) {
+            const chunkEl = createPassageChunkElement(it, queue.slice(0, wholeCount), isCont, true);
+            prepareNode(chunkEl);
+            currentNodes().push(chunkEl);
+            queue.splice(0, wholeCount);
+            isCont = true;
             advanceColumn();
+          } else if (currentNodes().length > 0) {
+            // Current column didn't have enough room even for the first piece -> move to fresh column
+            advanceColumn();
+          } else {
+            // Single indivisible giant line exceeding an empty column -> force place to prevent infinite loop
+            const forced = queue.shift();
+            const chunkEl = createPassageChunkElement(it, [forced], isCont, queue.length > 0);
+            prepareNode(chunkEl);
+            currentNodes().push(chunkEl);
+            isCont = true;
+            if (queue.length > 0) advanceColumn();
           }
         }
       }
@@ -2374,9 +2552,10 @@ function renderExam(data) {
       [0, 1].forEach(cIdx => {
         const nodes = pg.cols[cIdx];
         if (nodes.length < 2) return;
-        // Skip the very last column of the exam or columns containing endNotice (which uses margin-top:auto)
+        // Skip the very last column, columns with endNotice, or columns ending with a split passage
         const isLastCol = (pIdx === pages.length - 1) && (cIdx === 1 || pg.cols[1].length === 0);
-        if (isLastCol || nodes.some(n => n.classList.contains("end-notice-box"))) return;
+        const endsWithSplitPassage = Boolean(nodes[nodes.length - 1].querySelector && nodes[nodes.length - 1].querySelector(".passage-box.has-cont"));
+        if (isLastCol || endsWithSplitPassage || nodes.some(n => n.classList.contains("end-notice-box"))) return;
 
         const actualUsed = measureColumnHeight(nodes);
         const slack = colCap - actualUsed - 6;
@@ -2836,4 +3015,4 @@ window.addEventListener("load", () => {
 });
 </script>
 </body>
-  </html>
+</html>
