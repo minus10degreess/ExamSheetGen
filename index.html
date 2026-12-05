@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>시험지 생성기 v1.2.3 — 지문 어절 분할 · 여백 최적화 통합판</title>
+<title>시험지 생성기 v1.2.4 — 스마트 지문 분할 · 여백 낭비 제거</title>
 
 <!-- Google Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -957,7 +957,7 @@
     <div class="sb-header">
       <div class="sb-title">
         <span>시험지 생성기</span>
-        <span class="mk-badge">v1.2.3</span>
+        <span class="mk-badge">v1.2.4</span>
       </div>
       <span style="font-size:11px; color:#94a3b8;">수학 · 국어 · 과학</span>
     </div>
@@ -2373,8 +2373,13 @@ function renderExam(data) {
     }
 
     if (it.type === "passage") {
-      if (it.layout === "split" && colIdx === 1) {
-        advanceColumn();
+      // Smart Split (before passage): only jump from Right Col to next page Left Col
+      // if Right Col is already more than 55% full; never abandon an empty or mostly-empty column!
+      if (it.layout === "split" && colIdx === 1 && currentNodes().length > 0) {
+        const rightUsed = measureColumnHeight(currentNodes());
+        if (rightUsed >= getMaxH(pageIdx) * 0.55) {
+          advanceColumn();
+        }
       }
 
       const rawBody = String(it.body || "").trim();
@@ -2390,8 +2395,8 @@ function renderExam(data) {
       if (testWithFull <= maxH) {
         // Entire passage fits in current column
         currentNodes().push(fullPassageEl);
-      } else if ((it.keepTogether || it.layout === "split") && currentNodes().length > 0 && fullAloneH <= maxColHOtherPage) {
-        // Explicitly requested keepTogether or split layout -> move whole passage to next column
+      } else if (it.keepTogether && currentNodes().length > 0 && fullAloneH <= maxColHOtherPage) {
+        // Explicitly requested keepTogether -> move whole passage to next column
         advanceColumn();
         currentNodes().push(fullPassageEl);
       } else {
@@ -2506,8 +2511,14 @@ function renderExam(data) {
         }
       }
 
-      if (it.layout === "split" && colIdx === 0) {
-        advanceColumn();
+      // Smart Split (after passage): only jump from Left Col to Right Col if Left Col
+      // is already substantially filled (>= 65%). If only a short tail spilled into Left Col,
+      // immediately continue placing questions below it instead of leaving a huge empty column!
+      if (it.layout === "split" && colIdx === 0 && currentNodes().length > 0) {
+        const leftUsed = measureColumnHeight(currentNodes());
+        if (leftUsed >= getMaxH(pageIdx) * 0.65) {
+          advanceColumn();
+        }
       }
     } else {
       // Atomic Question (mc or frq) — NEVER splits mid-question across columns!
